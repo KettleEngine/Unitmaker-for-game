@@ -1,0 +1,15 @@
+{
+  "year": 4301,
+  "week": 1,
+  "strict": false,
+  "nations": {
+    "Union": {
+      "power": "Middle Power (40M)",
+      "focus": "Balanced",
+      "P": 0.0,
+      "W": 0.0,
+      "done": [],
+      "paid": {}
+    }
+  }
+}

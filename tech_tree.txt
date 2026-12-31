@@ -1,0 +1,153 @@
+# The Nebulium research tree. You can edit this file: change a cost, or add a line of your own.
+# Each line is:  name | year | P, W or D | cost in RP | what it needs first, separated by ; | what it does
+# P = peacetime, W = wartime, D = either. A cost of 0 means everyone starts with it.
+# In the "needs first" part, the start of a name is enough, as long as only one tech starts that way.
+
+[Industrial]
+Basic Coal & Steel Metallurgy | 4301 | P | 0 | | Standard steel mills, heavy castings, basic hulls
+Railway Modernization & Steam Logistics | 4301 | P | 0 | | Faster troop/freight rail deployment, supply boost
+Vacuum Tube Radio & Telephony | 4301 | D | 0 | | Enables intercepts, radar, and advanced comms
+Assembly Line Mass Production | 4301 | P | 0 | | Enables motorized vehicles, lower unit build times
+Chemical Industry & High Explosives | 4305 | D | 110 | Basic Coal | Improved artillery shells, bombs, and industrial acids
+High-Grade Alloy Steel & Welding | 4305 | D | 125 | Basic Coal | Stronger armor plate, welded hulls, better gun barrels
+National Highway & Trucking Logistics | 4307 | P | 140 | Assembly Line | Motor-pool supply lines beyond railheads
+Aluminum Alloy Processing | 4306 | D | 150 | Basic Coal | Unlocks all-metal monoplanes and lightweight engines
+Railway Electrification & Heavy Freight | 4308 | P | 160 | Railway Modernization | Higher industrial throughput and regional supply caps
+Standardized Tooling & Modular Manufacturing | 4310 | P | 180 | Assembly Line | Reduces production penalty when switching equipment
+Strategic Oil Refining & Pipelines | 4311 | P | 200 | Chemical Industry | Higher fuel yield; enables high-octane aviation gas
+Synthetic Rubber Production | 4313 | D | 225 | Chemical Industry | Reduces import dependence for tires, seals, and hoses
+Synthetic Fuel (Coal Hydrogenation) | 4314 | D | 275 | Strategic Oil | Converts coal into liquid fuel at high energy cost
+Nuclear Physics Research | 4315 | P | 300 | Chemical Industry; Vacuum Tube Radio | Theoretical fission research; prerequisite for atomic tree
+Plastics & Advanced Polymers | 4317 | P | 275 | Synthetic Rubber | Lightweight insulation, wiring, and weatherproofing
+Early Electromechanical Computing | 4316 | D | 325 | Vacuum Tube Radio | Ballistics tables, codebreaking machines, logistics
+Total War Industrial Mobilization | 4317 | W | 350 | Standardized Tooling | Peak factory conversion and mass-production surge
+Uranium Enrichment & Critical Pile | 4319 | D | 550 | Nuclear Physics; High-Grade Alloy | Fissile material production infrastructure
+Atomic Bomb Program | 4321 | W | 750 | Uranium Enrichment; Heavy Four-Engine | Strategic nuclear weapon capability
+Vacuum Tube Mainframe Computers | 4323 | D | 650 | Early Electromechanical | Large-scale scientific, nuclear, and logistics computation
+Transistor Electronics | 4325 | D | 750 | Vacuum Tube Mainframe | Miniaturized, reliable guidance, radar, and comms
+Civilian Nuclear Power Reactors | 4327 | P | 900 | Uranium Enrichment; High-Grade Alloy | High-output baseload electricity; enables nuclear propulsion
+Thermonuclear (Hydrogen) Bomb Program | 4328 | W | 1200 | Atomic Bomb; Vacuum Tube Mainframe | Megaton-yield strategic deterrent
+Industrial Automation & Early NC Tooling | 4329 | P | 900 | Transistor; Standardized Tooling | Precision automated machining for jets and missiles
+
+[Intelligence]
+Diplomatic & Field Espionage Networks | 4301 | P | 0 | | Standard attachés, informants, and HUMINT
+Aerial Photo Reconnaissance | 4301 | D | 0 | | Maps fortifications, rail hubs, and troop staging
+Counter-Intelligence Bureaus | 4303 | D | 100 | Diplomatic | Detects enemy spies and protects state secrets
+Radio Intercept & Direction Finding | 4304 | D | 120 | Vacuum Tube Radio | Locates enemy headquarters and fleet transmissions
+Early Acoustic Detection | 4308 | W | 130 | Radio Intercept | Sound mirrors for rudimentary bomber warning
+Mechanical Cipher Machines | 4307 | D | 160 | Radio Intercept | Secure military/diplomatic encryption
+Sabotage & Underground Networks | 4312 | W | 200 | Counter-Intelligence | Enables partisan support and covert demolitions
+Metric Early-Warning Radar | 4313 | D | 250 | Early Acoustic; Vacuum Tube Radio | Long-range air-raid detection networks
+Long-Range Strategic Recon | 4316 | D | 275 | Aerial Photo; All-Metal | High-altitude, deep-penetration photo intelligence
+Automated Codebreaking | 4316 | D | 375 | Mechanical Cipher; Early Electromechanical | Breaks enemy rotor ciphers systematically
+Centimetric & Cavity Magnetron Radar | 4317 | D | 400 | Metric Early | Compact, high-resolution radar for ships and aircraft
+Airborne & Fire-Control Radar | 4319 | W | 450 | Centimetric | Night-fighter radar and blind naval/AA gunnery
+Global Signals Intelligence (SIGINT) Arrays | 4323 | D | 625 | Automated Codebreaking; Radio Intercept | Worldwide listening stations and traffic analysis
+Over-the-Horizon & Air-Defense Radar | 4326 | W | 725 | Airborne & Fire; Vacuum Tube Mainframe | Continental early-warning radar lines against jet bombers
+High-Altitude Spy Aircraft Recon | 4329 | W | 900 | Long-Range Strategic; Swept-Wing | Deep-penetration recon above most early SAM/fighter ceilings
+Automated Electronic SIGINT & Encryption | 4330 | D | 1000 | Global Signals; Transistor | High-speed electronic ciphering and real-time intercept processing
+
+[Infantry]
+Bolt-Action Rifles & Trench Gear | 4301 | W | 0 | | Standard line infantry riflemen
+Water-Cooled Heavy Machine Guns | 4301 | W | 0 | | Defensive suppression and fixed positions
+Improved Squad Organization & Steel Helmets | 4301 | D | 0 | | Lower casualty rates, better small-unit tactics
+Submachine Guns (SMG) | 4301 | W | 0 | | Close-quarters and urban assault firepower
+Infantry Support Weapons (Grenades, AT Rifles) | 4301 | W | 0 | | Organic squad anti-bunker and anti-tankette gear
+Field Radios & Portable Comms | 4301 | D | 0 | | Faster artillery calling and coordinated assaults
+General-Purpose Machine Guns (GPMG) | 4301 | W | 0 | | Air-cooled MG usable on bipod, tripod, or vehicle
+Semi-Automatic Service Rifles | 4312 | W | 225 | Bolt-Action; Assembly Line | Higher sustained rifle fire per soldier
+Motorized Infantry & Half-Track Doctrine | 4313 | W | 250 | Field Radios; Assembly Line | Infantry keeps pace with armored breakthroughs
+Airborne & Paratrooper Doctrine | 4315 | W | 275 | Submachine; Airborne Paratrooper Transports | Vertical envelopment and behind-lines drops
+Marine & Amphibious Assault Training | 4316 | W | 300 | Infantry Support; Amphibious Landing | Reduces beachhead landing penalties
+Shaped-Charge AT Launchers | 4318 | W | 350 | Infantry Support; Chemical Industry | Handheld anti-tank rocket launchers
+Selective-Fire Assault Rifles | 4319 | W | 450 | Semi-Automatic; Submachine | Intermediate-cartridge infantry revolution
+Recoilless Rifles & Guided AT Prototypes | 4323 | W | 600 | Shaped-Charge | Crew-served heavy anti-armor weapons for infantry
+Synthetic Body Armor (Flak & Nylon Vests) | 4325 | D | 625 | Plastics | Reduces shrapnel and fragmentation casualties
+Full-Power Battle Rifles & Universal Gear | 4328 | W | 850 | Selective-Fire; General-Purpose | Standardized modern squad rifles and logistics
+Night Vision & Infrared Scopes | 4329 | W | 925 | Field Radios; Transistor | Effective night combat and ambush capability
+
+[Artillery]
+Horse-Drawn Field Guns | 4301 | W | 0 | | Standard 75mm–105mm divisional field artillery
+Light Infantry Mortars | 4301 | W | 0 | | Portable high-angle battalion support
+Anti-Aircraft Machine Guns | 4301 | W | 0 | | Point defense against low-flying biplanes
+Pneumatic-Tired Towed Artillery | 4305 | W | 120 | Horse-Drawn; Assembly Line | Faster strategic redeployment by truck
+Light Anti-Tank Guns (37mm) | 4306 | W | 130 | Horse-Drawn | Effective against tankettes and early light tanks
+Heavy Trench & Siege Mortars | 4308 | W | 150 | Light Infantry Mortars | High-explosive suppression for fortified positions
+Medium Flak & Dual-Purpose AA Guns | 4310 | W | 175 | Anti-Aircraft Machine | 20mm–40mm rapid-fire air defense
+Heavy Railway & Siege Guns | 4312 | W | 225 | Pneumatic; Railway Modernization | Destroys concrete fortifications at extreme range
+Medium Anti-Tank Guns (50–75mm) | 4314 | W | 240 | Light Anti-Tank; High-Grade Alloy | Pierces interwar and early-war medium armor
+Self-Propelled Artillery & Assault Guns | 4316 | W | 325 | Pneumatic; Early Light Tanks | Mobile fire support under armor
+Unguided Rocket Artillery | 4317 | W | 350 | Heavy Trench; Chemical Industry | Area saturation barrages
+Heavy High-Velocity AT Guns (88mm / 17-pdr) | 4318 | W | 375 | Medium Anti-Tank; Medium Flak | Capable of penetrating heavy late-war armor
+Heavy AA Guns & Proximity Fuses | 4319 | W | 475 | Medium Flak; Centimetric | Drastically increases anti-aircraft and airburst lethality
+Surface-to-Air Missiles (SAM) — Early | 4325 | W | 750 | Heavy AA; Liquid-Fuel | High-altitude guided defense against jet bombers
+Self-Propelled Multiple Rocket Launchers | 4326 | W | 700 | Unguided Rocket; Half-Track | Armored, rapid-reposition saturation rocket batteries
+Tactical Nuclear Artillery | 4329 | W | 1050 | Heavy Railway; Atomic Bomb | Battlefield nuclear shells for defensive/offensive shock
+Mobile Radar-Guided AA & Field SAMs | 4330 | W | 950 | Surface-to-Air; Airborne & Fire | Integrated field air defense for armored formations
+
+[Armored]
+Tankettes | 4301 | W | 0 | | Light MG-armed tracked scouting vehicles
+Armored Cars & Recon Vehicles | 4301 | W | 0 | | Fast wheeled reconnaissance on roads
+Early Light Tanks | 4301 | W | 0 | | Fast turreted tanks with light cannons
+Interwar Multi-Turret / Heavy Tanks | 4307 | W | 160 | Early Light Tanks; High-Grade Alloy | Heavily armored breakthrough concepts (early flaws)
+Half-Track Armored Personnel Carriers | 4309 | W | 170 | Armored Cars | Protected cross-country infantry transport
+Diesel Tank Engines & Improved Suspension | 4310 | D | 180 | Early Light Tanks; Strategic Oil | Longer range, lower fire risk, smoother ride
+Infantry Tanks (Heavy Slow Armor) | 4311 | W | 210 | Interwar Multi | Thick armor designed to support foot soldiers
+Medium Tanks | 4312 | W | 250 | Early Light Tanks; Diesel Tank | Balanced armor, speed, and firepower core
+Tank Destroyers (Turretless / Open-Top) | 4316 | W | 325 | Medium Tanks; Medium Anti-Tank | Cheaper chassis carrying oversized AT guns
+Sloped-Armor Medium Tanks | 4317 | W | 375 | Medium Tanks; High-Grade Alloy | High-efficiency ballistic armor protection
+Heavy Breakthrough Tanks | 4318 | W | 425 | Infantry Tanks; Heavy High-Velocity | Dominant frontal armor and bunker-busting guns
+Advanced Late-War Medium Tanks | 4319 | W | 500 | Sloped-Armor; Heavy High-Velocity | Proto-MBT mobility, optics, and firepower
+Super-Heavy Tanks (Experimental) | 4320 | W | 550 | Heavy Breakthrough | Massive bunker tanks; poor logistics and bridge limits
+First-Generation Main Battle Tanks (MBTs) | 4323 | W | 725 | Advanced Late-War; Heavy Breakthrough | Replaces separate medium/heavy classes with universal tanks
+NBC-Protected Armored Vehicles | 4327 | W | 875 | First-Generation; Plastics | Sealed overpressure hulls for nuclear/chemical battlefields
+Tracked Amphibious APCs | 4328 | W | 850 | Half-Track; Amphibious Landing | Fully enclosed infantry fighting transport that swims rivers
+Stabilized-Gun & Early Composite MBTs | 4331 | W | 1050 | First-Generation; Transistor | Fire-on-the-move gun stabilization and layered armor
+
+[Aircraft]
+Wood-and-Fabric Biplanes | 4301 | W | 0 | | Light fighters and basic recon planes
+Piston Engine Tuning | 4301 | D | 0 | | Improved speed, climb rate, and reliability
+Light Tactical Bombers | 4301 | W | 0 | | Short-range bombing and army cooperation
+Biplane Fighters | 4304 | W | 120 | Piston Engine | Mature interwar agile fighters
+Civil & Utility Transport Aircraft | 4305 | P | 115 | Wood-and-Fabric | Air mail, passenger lines, and light airlift
+All-Metal Monoplane Airframes | 4307 | D | 175 | Biplane Fighters; Aluminum | Stressed-skin aerodynamics; huge speed leap
+Carrier-Capable Naval Aircraft | 4309 | W | 185 | Biplane Fighters; Light Tactical | Folding wings, arresting hooks, torpedo racks
+High-Octane Supercharged Engines | 4310 | D | 200 | Piston Engine; Strategic Oil | High-altitude performance and heavy payloads
+Twin-Engine Medium Bombers | 4311 | W | 230 | Light Tactical; All-Metal | Operational bombing range and twin-engine safety
+Dive Bombers | 4312 | W | 220 | Light Tactical; All-Metal | Precision ground and anti-ship strikes
+Monoplane Interceptors | 4312 | W | 250 | All-Metal; High-Octane | High-speed monoplane air-superiority fighters
+Airborne Paratrooper Transports | 4314 | W | 260 | Civil & Utility; All-Metal | Heavy airlift and paratrooper drop capability
+Heavy Four-Engine Strategic Bombers | 4316 | W | 400 | Twin-Engine; High-Octane | Deep industrial bombing and high bomb loads
+High-Altitude Escort Fighters | 4318 | W | 375 | Monoplane Interceptors; High-Octane | Drop tanks and long-range bomber escort
+Liquid-Fuel Rocketry (Experimental) | 4318 | D | 425 | High-Octane; Chemical Industry | Early ballistic missiles and rocket-assisted flight
+Rocket Interceptors / Ballistic Missiles | 4320 | W | 550 | Liquid-Fuel | Early ballistic missiles and ultra-high-climb interceptors
+Turbojet Fighters | 4320 | W | 625 | High-Altitude Escort; High-Grade Alloy | First-generation jet propulsion; extreme speed
+Utility & Transport Helicopters | 4323 | D | 650 | High-Octane; Aluminum | Vertical troop insertion, medevac, and ship-to-shore lift
+Swept-Wing Transonic Jet Fighters | 4325 | W | 775 | Turbojet | Swept-wing aerodynamics approaching Mach 1
+Strategic Jet Bombers | 4327 | W | 950 | Heavy Four-Engine; Turbojet | Intercontinental-range high-altitude nuclear delivery
+Supersonic Fighters & Afterburners | 4330 | W | 1100 | Swept-Wing; Transistor | Mach 1+ interceptors with early air-to-air missiles
+Intermediate-Range Ballistic Missiles (IRBM) | 4331 | W | 1150 | Rocket Interceptors; Vacuum Tube Mainframe | Nuclear-capable regional deterrent missiles
+
+[Naval]
+Early Destroyers | 4301 | W | 0 | | Light torpedo boats and fleet screens
+Coastal Submarines | 4301 | W | 0 | | Short-range harbor and coastal ambush subs
+Light Cruisers | 4301 | W | 0 | | Scouting, convoy escort, and trade protection
+Naval Minesweeping & Sonar (ASDIC) | 4304 | D | 115 | Early Destroyers | Basic submerged submarine detection
+Improved Destroyers & Depth Charges | 4305 | W | 125 | Early Destroyers; Naval Minesweeping | Dedicated anti-submarine warfare (ASW) escorts
+Ocean-Going Submarines | 4306 | W | 160 | Coastal Submarines | Commerce raiding and blue-water patrols
+Heavy Cruisers (Treaty Cruisers) | 4307 | W | 180 | Light Cruisers; High-Grade Alloy | 8-inch gun surface combatants
+Converted Aircraft Carriers | 4308 | W | 200 | Heavy Cruisers; Carrier-Capable | Experimental flat-top naval aviation
+Fleet Destroyers | 4312 | W | 240 | Improved Destroyers | Larger, faster dual-purpose fleet screens
+Long-Range Fleet Submarines | 4313 | W | 260 | Ocean-Going | Extended ocean patrol endurance
+Fleet Aircraft Carriers | 4313 | W | 325 | Converted Aircraft | Purpose-built air-wing capital ships
+Amphibious Landing Craft | 4314 | W | 250 | Improved Destroyers; Assembly Line | Beach-assault vessels for infantry and tanks
+Fast Battleships | 4315 | W | 325 | Heavy Cruisers; High-Grade Alloy | 28+ knot modern armored capital ships
+Radar-Guided Naval Fire Control | 4317 | W | 375 | Fast Battleships; Centimetric | Accurate night and poor-weather gunnery
+Anti-Aircraft Escort Destroyers | 4318 | W | 350 | Fleet Destroyers; Heavy AA | Protects carrier groups from dive/torpedo bombers
+Armored Flight Deck & Escort Carriers | 4318 | W | 425 | Fleet Aircraft Carriers | Survives heavy strikes; mass-produced convoy air cover
+Super-Heavy Battleships | 4318 | W | 475 | Fast Battleships; High-Grade Alloy | Maximum-armor prestige ships; heavy steel/fuel cost
+Acoustic Torpedoes & Snorkel Submarines | 4319 | W | 475 | Long-Range Fleet; Early Electromechanical | Homing torpedoes and extended submerged operations
+Steam-Catapult & Angled-Deck Carriers | 4324 | W | 750 | Armored Flight Deck; Turbojet | Enables safe launch and recovery of jet aircraft at sea
+Guided-Missile Cruisers & Destroyers | 4327 | W | 925 | Anti-Aircraft Escort; Surface-to-Air | Replaces heavy deck guns with shipborne SAM/ASM batteries
+Nuclear-Powered Submarines | 4330 | W | 1150 | Acoustic Torpedoes; Civilian Nuclear | Virtually unlimited underwater endurance and high speed
+Supercarrier Fleet Architecture | 4331 | W | 1100 | Steam-Catapult; Strategic Jet | Massive power-projection carriers with heavy jet air wings

@@ -1,0 +1,26 @@
+{
+  "Großreich": {
+    "prefix": "GMS",
+    "hull": "#5B6168", "upper": "#7C838B", "dark": "#2A2D31", "skin": "#8C939A", "army": "#6B6F5E", "deck": "#B99A6B",
+    "roundel": ["#1B1B1B", "#FFFFFF", "#DB0000"],
+    "flags": {"navy": "grossreich.svg", "air": "grossreich.svg", "army": "grossreich.svg"},
+    "first": ["Eiserner", "Schwarzer", "Alter", "Grauer", "Stiller"],
+    "second": ["Adler", "Rabe", "Wächter", "Sturm", "Hammer", "Wolf", "Winter"]
+  },
+  "Vescaria": {
+    "prefix": "VRN",
+    "hull": "#7F96A8", "upper": "#A3B5C2", "dark": "#35444F", "skin": "#C9C3AE", "army": "#9A8F62", "deck": "#C7AE84",
+    "roundel": ["#4E6B3A", "#F3E6C8", "#B5472F"],
+    "flags": {"navy": "vescaria.svg", "air": "vescaria.svg", "army": "vescaria.svg"},
+    "first": ["Stella", "Rosa", "Corona", "Voce", "Lama", "Figlia"],
+    "second": ["del Pozzo", "del Mare", "di Vescaria", "del Sud", "della Notte", "degli Ulivi"]
+  },
+  "Union": {
+    "prefix": "UNS",
+    "hull": "#6D7A83", "upper": "#8F9CA5", "dark": "#2E363B", "skin": "#B4BAB9", "army": "#7C7F5C", "deck": "#B99A6B",
+    "roundel": ["#1F4E79", "#F3E6C8", "#DB0000"],
+    "flags": {"navy": "union_navy.svg", "air": "union_air.svg", "army": "union_war.svg"},
+    "first": ["Union", "Reme", "Olive", "Eight Stones", "Harbour", "Treaty"],
+    "second": ["Guardian", "Victory", "Resolve", "Vigil", "Dawn", "Promise"]
+  }
+}
