@@ -153,8 +153,10 @@ def bounds(shapes):
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def layout(d, r, width, height, vs=None):
-    """Places the views on a sheet: [(x, y, scale, shapes, water)], with y growing downward."""
+def layout(d, r, width, height, vs=None, zoom=lambda k: k):
+    """Places the views on a sheet: [(x, y, scale, shapes, water)], with y growing downward.
+
+    zoom gets the scale that just fits and returns the one to use."""
     kind = KINDS[d["kind"]]
     vs = vs or kind.views(d, r)
     bs = [bounds(s) for _, s, _ in vs]
@@ -162,7 +164,7 @@ def layout(d, r, width, height, vs=None):
     if kind.stack:
         w = max(b[2] - b[0] for b in bs)
         h = sum(b[3] - b[1] for b in bs)
-        k = min((width - 2 * pad) / w, (height - (2 + len(vs)) * pad) / h)
+        k = zoom(min((width - 2 * pad) / w, (height - (2 + len(vs)) * pad) / h))
         gap = max(0, (height - 2 * pad - k * h) / 3 / max(1, len(vs) - 1))
         y = pad + gap * 0.6
         for (_, s, wat), b in zip(vs, bs):
@@ -172,7 +174,7 @@ def layout(d, r, width, height, vs=None):
     w = sum(b[2] - b[0] for b in bs)
     h = max(b[3] - b[1] for b in bs)
     gaps = 2 * pad * (len(vs) - 1)
-    k = min((width - 2 * pad - gaps) / w, (height - 3 * pad) / h)
+    k = zoom(min((width - 2 * pad - gaps) / w, (height - 3 * pad) / h))
     left = (width - k * w - gaps) / 2
     for (_, s, wat), b in zip(vs, bs):
         out.append((left - k * b[0], height / 2 + k * (b[1] + b[3]) / 2, k, s, wat))

@@ -85,6 +85,7 @@ class App(tk.Tk):
         self.d = dict(KINDS["Warship"].PRESETS["Heavy cruiser"], name=make_name("Warship", nation), nation=nation)
         self.vars, self.job, self.walking, self.hints, self.back = {}, None, None, {}, None
         self.air = False  # True while a ship's Aircraft menu is open
+        self.scale = self.scale_for = None  # how far the drawing is zoomed in, and for which sheet
         self.known = set(NATIONS)
         trouble = research.load_state()
         broke = economy.load_state()
@@ -275,6 +276,7 @@ class App(tk.Tk):
     def load(self, d):
         munitions.refresh()
         self.d = dict(d)
+        self.scale_for = None
         for key, kind in munitions.KEYS.items():  # the file it used may have been deleted
             if key in self.d and self.d[key] not in munitions.LIBRARY[kind] and self.d[key] not in munitions.TAKEN:
                 self.d[key] = KINDS[d["kind"]].DEFAULT[key]
@@ -522,6 +524,14 @@ class App(tk.Tk):
             a.config(text=x)
             b.config(text=y)
 
+    def zoom(self, fit, sheet):
+        """Keeps the scale still while you drag a slider, so a wider design looks wider and not shorter.
+        It only changes when the drawing runs out of room or gets very small."""
+        if self.scale_for != sheet or self.scale < 0.5 * fit:
+            self.scale, self.scale_for = fit * 0.85, sheet
+        self.scale = min(self.scale, fit)
+        return self.scale
+
     def draw(self, r):
         c = self.canvas
         c.delete("all")
@@ -531,7 +541,7 @@ class App(tk.Tk):
         c.create_text(16, 12, anchor="nw", text=self.d["name"], font=("Georgia", 18), fill=INK)
         c.create_text(16, 42, anchor="nw", text=f"{r['type']}, {self.d['nation']}", fill=SOFT)
         views = air_group.views(self.d, r) if self.air else None
-        placed = layout(dict(self.d, pose=self.phase * 100) if self.walking else self.d, r, w, h - (100 if views else 66), views)
+        placed = layout(dict(self.d, pose=self.phase * 100) if self.walking else self.d, r, w, h - (100 if views else 66), views, lambda fit: self.zoom(fit, (w, h, self.air)))
         x = 16
         for colour, text in air_group.legend(self.d, r) if views else []:
             c.create_rectangle(x, h - 24, x + 14, h - 10, fill=colour, outline=INK)
