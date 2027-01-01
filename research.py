@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import aircraft
 import munitions
 from nations import NATIONS
+from parts import KEYS, guns_of, result
 
 HERE = Path(__file__).resolve().parent
 FILE = HERE / "research.json"
@@ -214,6 +215,33 @@ def ammo_needs(d, r):
     yield d.get("listen"), "Acoustic Torpedoes & Snorkel Submarines"
 
 
+def engine_needs(d, r):
+    t = d["type"]
+    yield t.startswith("Diesel") and r["hp"] >= 60 and d["bore"] < 250, "Diesel Tank Engines & Improved Suspension"
+    yield t.startswith("Petrol") and d["boost"] != "None", "High-Octane Supercharged Engines"
+    yield t.startswith(("Turbojet", "Gas turbine")), "Turbojet Fighters"
+    yield t.startswith("Turbojet") and d["burner"], "Supersonic Fighters & Afterburners"
+    yield t.startswith(("Uranium", "Nebulium")), "Civilian Nuclear Power Reactors"
+
+
+def gun_part_needs(d, r):
+    yield d["breech"] == "Automatic loader", "Advanced Late-War Medium Tanks"
+    yield d["bore"].startswith("Smooth") or "computer" in d["sight"], "Stabilized-Gun & Early Composite MBTs"
+
+
+def plate_needs(d, r):
+    yield d["join"] in ("Welds", "Slots together, then welded") or d["steel"].startswith("Molybdenum"), "High-Grade Alloy Steel & Welding"
+    yield d["tiles"], "Stabilized-Gun & Early Composite MBTs"
+
+
+def gear_needs(d, r):
+    yield d["springs"].startswith(("Torsion", "Big coil")), "Diesel Tank Engines & Improved Suspension"
+    yield d["springs"].startswith("Gas") or d["box"] == "Automatic", "First-Generation Main Battle Tanks (MBTs)"
+
+
+PART_RULES = {"Engine": engine_needs, "Vehicle gun": gun_part_needs, "Armour plate": plate_needs, "Suspension": gear_needs, "Radio": lambda d, r: ()}
+
+
 def launcher_needs(d, r):
     yield True, "Unguided Rocket Artillery"
     yield d["mount"].startswith("On an arm") or d["mount"] == "On armoured tracks", "Self-Propelled Multiple Rocket Launchers"
@@ -260,7 +288,7 @@ def craft_needs(d, r):
     yield d["rockets"], "Unguided Rocket Artillery"
 
 
-RULES = {"Rocket launcher": launcher_needs, "Missile": missile_needs, "Anti-tank launcher": handheld_needs, "Helicopter": heli_needs, "Troop carrier": troop_needs, "Landing craft": craft_needs, "Warship": ship_needs, "U-boat": boat_needs, "Aircraft": plane_needs, "Tank": tank_needs, "Walker": walker_needs, "Strider": strider_needs, "Artillery": gun_carriage_needs, "Small arm": small_needs, "Shell": ammo_needs, "Bomb": ammo_needs, "Torpedo": ammo_needs}
+RULES = {**PART_RULES, "Rocket launcher": launcher_needs, "Missile": missile_needs, "Anti-tank launcher": handheld_needs, "Helicopter": heli_needs, "Troop carrier": troop_needs, "Landing craft": craft_needs, "Warship": ship_needs, "U-boat": boat_needs, "Aircraft": plane_needs, "Tank": tank_needs, "Walker": walker_needs, "Strider": strider_needs, "Artillery": gun_carriage_needs, "Small arm": small_needs, "Shell": ammo_needs, "Bomb": ammo_needs, "Torpedo": ammo_needs}
 MAKES = {  # what each tech gives you in the ship maker, shown in the Research window
     "High-Grade Alloy Steel & Welding": "Ships: welded hull. Tanks, walkers and striders: alloy steel armour.",
     "Civilian Nuclear Power Reactors": "Ships: uranium and spice reactors. Striders: uranium reactor.", "Atomic Bomb Program": "Bombs: the Atomic filling.", "Thermonuclear (Hydrogen) Bomb Program": "Bombs: the Hydrogen filling.",
@@ -305,7 +333,8 @@ def carries(d, r):
         out = [("Shell", d["shell"]), ("Shell", d["shell2"])]
     elif k in ("Aircraft", "Airship"):
         out = [("Bomb", d["bomb"])] * bool(d["bombs"]) + [("Torpedo", d.get("torp"))] * bool(d.get("torpedo"))
-    return out
+    used = {"maingun": guns_of(d, r), "sidegun": d.get("sec"), "wireless": d.get("radio")} if r.get("fit") else {}
+    return out + [(kind, d[key]) for key, kind in KEYS.items() if r.get("fit") and d.get(key) and used.get(key, True)]
 
 
 def needs(d, r):
@@ -314,7 +343,7 @@ def needs(d, r):
     for kind, name in carries(d, r):
         a = munitions.LIBRARY[kind].get(name)
         if a:
-            found |= set(needs(a, aircraft.calc(a))) if kind == "Aircraft" else {n for ok, n in ammo_needs(a, None) if ok}
+            found |= set(needs(a, aircraft.calc(a))) if kind == "Aircraft" else {n for ok, n in PART_RULES[kind](a, result(kind, a)) if ok} if kind in PART_RULES else {n for ok, n in ammo_needs(a, None) if ok}
     return [n for n in TREE if n in found and n not in BASE]
 
 

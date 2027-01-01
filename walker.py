@@ -2,6 +2,7 @@
 import math
 
 import munitions as ammo
+import parts as kit
 import turrets
 from aircraft import person, roundel
 from ballistics import CANNON, GUN_TYPES, HOWITZER, aim, punch, shot_range, speed
@@ -120,25 +121,28 @@ def needed(d):
     return worst * 1.02
 
 
+@kit.install
 def calc(d):
+    fit = d["fit"]
+    mill, gun = fit.mill, fit.gun
     L, W, H, n = d["length"], d["width"], d["height"], d["legs"]
     d8 = 7.85 / 1000
     cannons = d["turrets"] * d["guns"] if d["gun"] else 0
     round_ = {"Box": 1.0, "Beetle (rounded)": 0.88, "Wedge": 0.92}[d["shape"]]
-    plates = (2 * W * H * 0.8 * d["front"] + 2 * L * H * 0.85 * d["side"] + L * W * 1.9 * max(6, d["side"] * 0.5)) * d8 * round_
+    plates = (2 * W * H * 0.8 * d["front"] + 2 * L * H * 0.85 * d["side"] + L * W * 1.9 * max(6, d["side"] * 0.5)) * d8 * round_ * fit.plate.weight
     size = (0.55 + 0.10 * d["gun"]) * d["tsize"] / 100
     tur = turrets.calc(d, (size * 2) ** 2 * d["front"] * d8)
     fx = ammo.shells(d)
-    turret = d["tarm"] / 100 * tur.weight * d["turrets"] * ((size * 2) ** 2 * 1.05 * d["front"] * d8 * 0.9 + 0.35) * (0.72 if d["opentop"] else 1)
+    turret = fit.plate.weight * d["tarm"] / 100 * tur.weight * d["turrets"] * ((size * 2) ** 2 * 1.05 * d["front"] * d8 * 0.9 + 0.35) * (0.72 if d["opentop"] else 1)
     frame = 0.20 * L * W * (1 + 0.15 * H)
     per_hp, eff = DRIVES[d["drive"]]
-    eng = d["hp"] * per_hp + 0.3
+    eng = kit.engine(d, d["hp"] * per_hp + 0.3, 0.0035)
     t = d["thick"] / 100
     one = 7.85 * 0.24 * math.pi / 4 * t * t * d["leg"] + 0.10 + 0.9 * t * d["joints"] + 0.12 * (d["foot"] / 100) ** 2
     shield = math.pi * t * d["leg"] * 0.6 * d["shield"] * d8
     legs = n * (one + shield)
     rounds = 60 * min(1, (7 / max(1, d["gun"])) ** 1.6)
-    gunw = cannons * (0.006 * d["gun"] ** 2 * (0.4 + 0.6 * d["barrel"] / 30) + 0.05 + 0.0159 * d["gun"] ** 3 * 1.6 * fx.weight * rounds / 1000) + (d["mgs"] + d["topmgs"] + d["minit"]) * 0.11 * (d["mgcal"] / 7.9) ** 1.8 + d["minit"] * (0.16 + 0.9 * d["side"] * d8) + 0.35 * d["flame"]
+    gunw = cannons * (0.006 * d["gun"] ** 2 * (0.4 + 0.6 * d["barrel"] / 30) * gun.weight + 0.05 + 0.0159 * d["gun"] ** 3 * 1.6 * fx.weight * rounds / 1000) + (d["mgs"] + d["topmgs"] + d["minit"]) * 0.11 * (d["mgcal"] / 7.9) ** 1.8 + d["minit"] * (0.16 + 0.9 * d["side"] * d8) + 0.35 * d["flame"]
     tech = (0.35 + 0.05 * L * W) * d["sealed"] + 0.12 * d["radio"] + 0.08 * d["smoke"] + 0.06 * d["light"] + 0.03 * n * d["claws"] + 1.1 * d["arms"]
     parts = {"Body": frame, "Legs": legs, "Engines": eng, "Fuel": d["fuel"] / 1000, "Armour": plates + turret, "Weapons": gunw, "Crew and tech": 0.11 * d["crew"] + tech}
     total = sum(parts.values())
@@ -167,12 +171,12 @@ def calc(d):
     body_t = total - legs
     cog = (body_t * (d["clear"] + H * 0.5) + legs * (d["clear"] * 0.6)) / total
     tip = (W / 2 + d["stance"]) / cog
-    reach = d["fuel"] / (d["hp"] * 0.33 * max(0.25, min(1, v / max(0.01, v_power)))) * kmh * 0.7
-    tough = (1.4 if d["m_armour"] else 1) * (1.15 if d["alloy"] else 1)
+    reach = d["fuel"] / (d["hp"] * (mill.burn * 1.35 if mill else 0.33) * max(0.25, min(1, v / max(0.01, v_power)))) * kmh * 0.7
+    tough = fit.plate.strong * (1.4 if d["m_armour"] else 1) * (1.15 if d["alloy"] else 1)
     f, sd = d["front"] * tough, d["side"] * tough
     proof = "Nothing" if sd < 7 else "Rifles" if sd < 13 else "Heavy MGs" if f < 24 else "Light cannon" if f < 36 else "Field guns" if f < 60 else "Nearly anything"
     m = d["m_engine"] + d["m_guns"] + d["m_armour"]
-    power = (min(1, cannons * d["gun"] ** 1.4 * ammo.score(fx) * tur.loading * tur.aim / 26) * 32 * (1 + 0.25 * d["stab"] + 0.1 * d["night"]) + min(1, (d["mgs"] + d["topmgs"] + 1.4 * d["minit"]) * ammo.BULLETS[d["bullets"]] * (d["mgcal"] / 7.9) ** 0.7 / 6) * 12 + min(1, (f + sd) / 90 * (0.8 + 0.2 * min(2, d["tarm"] / 100 * tur.prot) if d["turrets"] else 1)) * 28 + min(1, kmh / 25) * 10 + min(1, trench / 4) * 10 + min(1, lose / 4) * 6
+    power = (min(1, cannons * d["gun"] ** 1.4 * ammo.score(fx) * gun.fire * tur.loading * tur.aim / 26) * 32 * (1 + 0.25 * d["stab"] + 0.1 * d["night"]) + min(1, (d["mgs"] + d["topmgs"] + 1.4 * d["minit"]) * ammo.BULLETS[d["bullets"]] * (d["mgcal"] / 7.9) ** 0.7 / 6) * 12 + min(1, (f + sd) / 90 * (0.8 + 0.2 * min(2, d["tarm"] / 100 * tur.prot) if d["turrets"] else 1)) * 28 + min(1, kmh / 25) * 10 + min(1, trench / 4) * 10 + min(1, lose / 4) * 6
              + min(1, d["shield"] / 15) * 4 + 6 * d["flame"] + 3 * d["arms"]) * 3 ** (m / 3) * (1 + 0.08 * d["radio"] + 0.04 * d["smoke"])
     hours = gunw * 2600 * d["m_guns"] + (eng + legs * 0.4) * 5200 * d["m_engine"] + (plates + turret + legs) * 1300 * d["m_armour"]
     bad, warn = [], []

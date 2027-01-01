@@ -500,6 +500,7 @@ def torp_views(d, r):
 KEYS = {"shell": "Shell", "shell2": "Shell", "secshell": "Shell", "bomb": "Bomb", "torp": "Torpedo", "airbomb": "Bomb", "airbomb2": "Bomb", "airtorp": "Torpedo", "plane1": "Aircraft", "plane2": "Aircraft", "plane3": "Aircraft"}
 BUILDERS = {"Shell": (SHELL, SHELL_PRESETS, SHELL_TABS), "Bomb": (BOMB, BOMB_PRESETS, BOMB_TABS), "Torpedo": (TORP, TORP_PRESETS, TORP_TABS)}
 LIBRARY = {k: {n: dict(p, name=n) for n, p in v[1].items()} for k, v in BUILDERS.items()}
+MENUS = {}  # kind: (name of the standard one, the choices in its menu), for the parts that vehicles are built from
 EXTRA = {k: {} for k in BUILDERS}  # designs that arrived inside someone's saved ship
 SHELLS, SHELLS2, BOMBS, BOMBS2, TORPS, PLANES = [], [], [], [], [], []  # the choices in the menus; changed in place so every menu sees it
 
@@ -510,11 +511,15 @@ def tidy(v, lo, hi, step):
     return int(v) if float(step).is_integer() else v
 
 
+RENAMED = {}  # choices that used to have another name
+
+
 def clean(raw, default, tabs):
     """Copies a design from a file, checking every value."""
     d = dict(default)
     for key, _, *spec in (row for tab in tabs for row in tab):
         v = raw.get(key, d[key])
+        v = RENAMED.get(v, v) if isinstance(v, str) else v
         if not spec:
             d[key] = bool(v)
         elif isinstance(spec[0], list):
@@ -526,12 +531,16 @@ def clean(raw, default, tabs):
     return d
 
 
-def register(kind, default, presets, tabs):
-    """Lets another file add its designs to the lists. Aircraft do this, so ships can carry them."""
+def register(kind, default, presets, tabs, standard=None):
+    """Lets another file add its designs to the lists. Aircraft do this, so ships can carry them, and so do engines and other parts. Returns the menu, if there's a standard one."""
+    if standard:
+        MENUS[kind] = (standard, [])
+        TAKEN.append(standard)
     BUILDERS[kind] = (default, presets, tabs)
     LIBRARY[kind] = {n: dict(p, name=n) for n, p in presets.items()}
     EXTRA[kind] = {}
     refresh()
+    return MENUS[kind][1] if standard else None
 
 
 MAGIC_ROWS = [("m_guns", ""), ("m_engine", ""), ("m_armour", ""), ("mages", "", 1, 300, 1, "")]
@@ -542,7 +551,7 @@ def clean_ammo(raw):
     return clean(raw, default, [*tabs.values(), MAGIC_ROWS])
 
 
-TAKEN = (STD_SHELL, STD_BOMB, STD_TORP, STD_PLANE, NONE)
+TAKEN = [STD_SHELL, STD_BOMB, STD_TORP, STD_PLANE, NONE]
 PATHS = {}  # where each saved one lives
 
 
@@ -592,6 +601,8 @@ def fill_lists():
     BOMBS2[:] = [NONE, *BOMBS]
     TORPS[:] = [STD_TORP, *LIBRARY["Torpedo"]]
     PLANES[:] = [STD_PLANE, *LIBRARY.get("Aircraft", {})]
+    for kind, (standard, menu) in MENUS.items():
+        menu[:] = [standard, *LIBRARY.get(kind, {})]
 
 
 def used_by(d, used):

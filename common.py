@@ -8,6 +8,9 @@ import munitions
 import share
 from kinds import CONTROLS, KINDS
 from munitions import clean
+from parts import PARTS, far
+
+LOOSE = ("Shell", "Bomb", "Torpedo", *PARTS)  # things that go into something else, so they have no crew and go nowhere
 
 
 def read_design(path):
@@ -34,7 +37,7 @@ def a_an(kind):
 
 
 def type_name(t):
-    return t if t.startswith(("U-", "Attack U")) else " ".join(w if w.startswith("U-") else w.lower() for w in t.split())
+    return t if t.startswith(("U-", "Attack U")) else " ".join(w if w.startswith("U-") or w[:1] in "VW" and w[1:].isdigit() or w == "Nebulium" else w.lower() for w in t.split())
 
 
 def money(v):
@@ -48,7 +51,9 @@ def imbue_text(r):
 def stats(d, r):
     """The twelve boxes. What it takes to build always comes from the worker sheet."""
     new = {"Imbuing time": ("Enchanting it", imbue_text(r)), "Build time and cost": ("1,000 workers build", industry.pace(r["work"])), "Cost": ("1,000 workers make", industry.pace(r["work"]))}
-    return [new.get(label, (label, text)) for label, text in KINDS[d["kind"]].stats(d, r, money, imbue_text)]
+    if d["kind"] in PARTS and d["kind"] not in ("Engine", "Vehicle gun", "Radio"):
+        new["Cost"] = ("Counted on the sheet", "In the vehicle")
+    return [new.get(label, (label, far(text))) for label, text in KINDS[d["kind"]].stats(d, r, money, imbue_text)]
 
 
 def file_name(text, spare="design"):
@@ -59,7 +64,7 @@ def moves(d, r):
     """(top speed in km/h, how far it can go in km). None where that makes no sense."""
     k = d["kind"]
     if k in ("Warship", "U-boat", "Airship"):
-        return d["speed"] * 1.852, r["reach"] * 1.852
+        return d["speed"] * 1.852, None if r["reach"] is None else r["reach"] * 1.852
     if k == "Landing craft":
         return d["speed"] * 1.852, r["reach"]
     if k in ("Aircraft", "Helicopter", "Tank", "Walker", "Strider", "Troop carrier"):
@@ -70,17 +75,17 @@ def moves(d, r):
         return {"Fixed launch pad": 0, "Towed launcher": 30, "Truck launcher": 60, "Armoured tracks": 45}[d["base"]], None
     if k == "Artillery":
         return r["road"], None
-    return (None if k in ("Shell", "Bomb", "Torpedo") else 5), None
+    return (None if k in LOOSE else 5), None
 
 
 def facts(d, r):
     """The numbers every design has, whatever kind it is: tonnes, crew, kmh, reach (km), fuel (t), work (worker-weeks to build one), magic (to enchant it), and cost (both together)."""
     k = d["kind"]
-    kilos = k in ("Aircraft", "Helicopter", "Small arm", "Grenade", "Flamethrower", "Anti-tank launcher", "Shell", "Bomb", "Torpedo")
+    kilos = k in ("Aircraft", "Helicopter", "Small arm", "Grenade", "Flamethrower", "Anti-tank launcher", *LOOSE)
     tonnes = r["capacity"] if k in ("Warship", "U-boat") else r["gun"] if k == "Artillery" else r["total"]
     kmh, reach = moves(d, r)
     fuel = d.get("fuel", 0) / (1 if k in ("Warship", "U-boat", "Airship", "Landing craft") else 1000)
-    crew = 0 if k in ("Shell", "Bomb", "Torpedo") else r.get("crew", d.get("crew", 1))
+    crew = 0 if k in LOOSE else r.get("crew", d.get("crew", 1))
     return SimpleNamespace(tonnes=tonnes / 1000 if kilos else tonnes, crew=crew, kmh=kmh, reach=reach, fuel=fuel, work=r["work"], magic=r["magic"], cost=r["cost"], worth=r["worth"], power=r["power"])
 
 

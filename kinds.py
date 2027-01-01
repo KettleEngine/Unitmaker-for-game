@@ -9,6 +9,7 @@ import artillery
 import ship_draw
 import industry
 import munitions
+import parts
 import research
 import rockets
 import ship_model as ship
@@ -86,6 +87,12 @@ def air_card(d, r):
 
 
 pick = lambda kind: {k: v for k, v in ship.PRESETS.items() if v["kind"] == kind}
+for _k, _v in {"Warship": (ship.WARSHIP, pick("Warship"), SHIP_TABS), "Airship": (ship.AIRSHIP, pick("Airship"), AIR_TABS), "U-boat": (submarine.DEFAULT, submarine.PRESETS, submarine.TABS), "Helicopter": (vehicles.HELI, vehicles.HELI_PRESETS, vehicles.HELI_TABS),
+               "Tank": (tank.DEFAULT, tank.PRESETS, tank.TABS), "Walker": (walker.DEFAULT, walker.PRESETS, walker.TABS), "Strider": (strider.DEFAULT, strider.PRESETS, strider.TABS), "Troop carrier": (vehicles.TROOP, vehicles.TROOP_PRESETS, vehicles.TROOP_TABS),
+               "Landing craft": (vehicles.CRAFT, vehicles.CRAFT_PRESETS, vehicles.CRAFT_TABS), "Rocket launcher": (rockets.LAUNCHER, rockets.LAUNCHER_PRESETS, rockets.LAUNCHER_TABS)}.items():
+    parts.equip(_k, *_v)
+industry.parts_of = parts.prices
+with_parts = lambda card: lambda d, r: card(d, r) + parts.lines(d, r)  # names the engine, gun and so on that are fitted
 KINDS = {
     "Warship": SimpleNamespace(DEFAULT=ship.WARSHIP, PRESETS=pick("Warship"), TABS={**SHIP_TABS, **air_group.TABS}, calc=ship.warship, stats=ship_stats, card=ship_card, service="navy", stack=True, good="She floats",
         views=lambda d, r: [("Side", ship_draw.warship_side(d, r), True), ("From above", ship_draw.warship_top(d, r), False)]),
@@ -114,25 +121,31 @@ KINDS = {
     "Bomb": SimpleNamespace(DEFAULT=munitions.BOMB, PRESETS=munitions.BOMB_PRESETS, TABS=munitions.BOMB_TABS, calc=munitions.bomb_calc, stats=munitions.bomb_stats, card=munitions.bomb_card, views=munitions.bomb_views, service="air", stack=False, good="It works"),
     "Torpedo": SimpleNamespace(DEFAULT=munitions.TORP, PRESETS=munitions.TORP_PRESETS, TABS=munitions.TORP_TABS, calc=munitions.torp_calc, stats=munitions.torp_stats, card=munitions.torp_card, views=munitions.torp_views, service="navy", stack=True, good="It runs"),
 }
+for _k in KINDS:
+    KINDS[_k].card = with_parts(KINDS[_k].card)
+for _k, (_d, _p, _t, _c, _s, _l, _w, _g) in parts.SPECS.items():
+    KINDS[_k] = SimpleNamespace(DEFAULT=_d, PRESETS=_p, TABS=_t, calc=_c, stats=_s, card=_l, views=_w, service="army", stack=_k == "Suspension", good=_g)
 WEAPONS = ("Artillery", "Small arm", "Grenade", "Flamethrower", "Anti-tank launcher", "Shell", "Bomb", "Torpedo")  # named like "Olive 98", and only the weapon itself can be enchanted
 MAGIC_WEAPON = [("m_guns", "Enchanted (flies straighter, hits twice as hard)")]
 MAGIC_TORP = [("m_guns", "Enchanted warhead (steers itself, hits harder)"), ("m_engine", "Enchanted engine (half the weight)")]
-CONTROLS = {k: {**v.TABS, "Magic": MAGIC_TORP if k == "Torpedo" else MAGIC_WEAPON if k in WEAPONS else MAGIC} for k, v in KINDS.items()}
+CONTROLS = {k: dict(v.TABS) if k in parts.PARTS else {**v.TABS, "Magic": MAGIC_TORP if k == "Torpedo" else MAGIC_WEAPON if k in WEAPONS else MAGIC} for k, v in KINDS.items()}
 
 
 PREFIXED = ("Warship", "U-boat", "Airship", "Landing craft")  # ships get their navy's prefix, like UNS
 
 
 def make_name(kind, nation):
-    if kind in WEAPONS or kind in ("Rocket launcher", "Missile"):
+    if kind in WEAPONS + parts.PARTS or kind in ("Rocket launcher", "Missile"):
         return f"{random.choice(NATIONS[nation]['first'])} {random.choice([84, 88, 91, 95, 96, 98, 99, '00', '01'])}"
     return random_name(nation)
 
 
 def calculate(d):
     r = KINDS[d["kind"]].calc(d)
+    if r.get("fit") and d["kind"] not in parts.PARTS:
+        parts.settle(d, r["fit"])  # shows the power, calibre and so on that its parts give it
     r["worth"] = r["cost"]  # how much a side minds losing it, for the battle tester
-    industry.rate(d, r, [k for k, *_ in CONTROLS[d["kind"]]["Magic"]])
+    industry.rate(d, r, [k for k, *_ in CONTROLS[d["kind"]].get("Magic", [])])
     r["needs"] = research.needs(d, r)
     r["missing"] = research.missing(d["nation"], r["needs"])
     if r["missing"] and research.STATE["strict"]:

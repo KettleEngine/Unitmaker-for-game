@@ -81,7 +81,7 @@ def plane(d, r):
 
 
 def tank(d, r):
-    t, tonnes = r["type"], r["total"]
+    t, tonnes = r["type"], r.get("like", r["total"])
     if t in ("Self-propelled howitzer", "Self-propelled gun", "Tank hunter"):  # the gun comes first, then the vehicle
         return [step(d["gun"], (12, "sp-light"), (15.6, "sp-medium"), "sp-heavy")] + [gun_line(d["gun"], d["barrel"] >= 36)] * max(1, d["guns"]) * bool(d["gun"])
     if "armoured car" in t.lower():
@@ -138,11 +138,18 @@ def rockets(d, r):
     return [{"Towed rocket launcher": "rockets-towed", "Armoured rocket battery": "rockets-tracked"}.get(r["type"], "rockets-truck")] + ["atomic"] * (d["fill"] == "Nuclear")
 
 
+def own_line(kind, r):
+    """A part costs what its builder works out, so it needs no line in the file."""
+    name = {"Armour plate": "A tonne of armour plate", "Suspension": "A suspension for a 10-tonne tank"}.get(kind, kind)
+    return SimpleNamespace(name=name, group="Parts", id="", note="", people=r["own"], made=1, work=r["own"], guess=True, only=False)
+
+
 STRIDERS = ((45, "strider-scout"), (150, "strider-line"), (600, "strider-heavy"), (2500, "strider-battle"), "detriment")
 MATCH = {
+    **{k: (lambda d, r, k=k: [own_line(k, r)]) for k in ("Engine", "Vehicle gun", "Armour plate", "Suspension", "Radio")},
     "Warship": ship, "Aircraft": plane, "Tank": tank, "Troop carrier": troops, "Artillery": big_gun, "Small arm": small, "Shell": shell, "Bomb": bomb, "Missile": missile, "Rocket launcher": rockets,
     "U-boat": lambda d, r: ["submarine-nuclear" if d["nuclear"] else "submarine"], "Airship": lambda d, r: ["zeppelin" if d["rigid"] else "blimp"], "Helicopter": lambda d, r: ["helicopter"],
-    "Walker": lambda d, r: [step(r["total"], (12, "walker-light"), (28, "walker-medium"), "walker-heavy")], "Strider": lambda d, r: [step(r["total"], *STRIDERS)],
+    "Walker": lambda d, r: [step(r.get("like", r["total"]), (12, "walker-light"), (28, "walker-medium"), "walker-heavy")], "Strider": lambda d, r: [step(r.get("like", r["total"]), *STRIDERS)],
     "Landing craft": lambda d, r: [step(r["capacity"], (150, "craft-small"), (1500, "craft-tank"), "craft-ship")], "Torpedo": lambda d, r: ["torpedo"], "Flamethrower": lambda d, r: ["flamethrower"],
     "Grenade": lambda d, r: ["at-grenade" if d["fill"] == "Anti-tank" else "grenade"],
     "Anti-tank launcher": lambda d, r: [{"One-shot anti-tank launcher": "at-oneshot", "Anti-tank missile": "at-missile", "Recoilless gun": "at-rifle"}.get(r["type"], "at-launcher")],
@@ -157,10 +164,15 @@ def line(name):
     return SPARE.setdefault(name, SimpleNamespace(name=name, group="Missing", id=name, note="", people=1000, made=1, work=1000.0, guess=True, only=False))
 
 
+parts_of = lambda d, r, base: []  # parts.py puts the real one here
+
+
 def rate(d, r, parts):
     """Adds the work a design takes to its results. parts is how many of its parts could be enchanted."""
-    lines = [line(n) for n in MATCH[d["kind"]](d, r)]
-    r["lines"], r["work"] = lines, sum(x.work for x in lines)
+    lines = [line(n) if isinstance(n, str) else n for n in MATCH[d["kind"]](d, r)]
+    base = sum(x.work for x in lines)
+    r["fitted"] = parts_of(d, r, base)  # engines, guns and so on of your own, in place of the standard ones
+    r["lines"], r["work"] = lines, max(0.1 * base, base + sum(new - old for _, new, old in r["fitted"]))
     r["magic"] = r["work"] * sum(bool(d.get(k)) for k in parts) / max(1, len(parts))  # 1 for 1 when all of it is enchanted
     r["educated"], r["guess"] = r["work"] > EDUCATED, any(x.guess for x in lines)
     r["cost"] = r["work"] + r["magic"]
@@ -195,6 +207,9 @@ def sentence(d, r):
     names = [(f"{n} × " if n > 1 else "") + k for k, n in count.items()]
     what = names[0] + (f", with {' and '.join(names[1:])} built first" if len(names) > 1 else "")
     out = f"{what}{GUESS if r['guess'] else ''}. {work_text(r['work'])}"
+    own = [f"{what} ({few(new)} instead of {few(old)})" for what, new, old in r.get("fitted", [])]
+    if own:
+        out += f" with your own parts: {', '.join(own)}"
     if r["magic"]:
         out += f", and {few(r['magic'])} more to enchant it" + (" by educated mages" if r["educated"] else "")
     return out + f". 1,000 workers build {'it ' if r['work'] > 1000 else ''}{pace(r['work'])}."

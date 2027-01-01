@@ -1,6 +1,7 @@
 """Rocket launchers, guided missiles and shoulder-fired anti-tank weapons. Rules of thumb tuned against 1940s and 1950s types."""
 import math
 
+import parts as kit
 from ballistics import aim, blast, mage_time
 from nations import NATIONS, flag
 from ship_draw import line, oval, person, poly, rect, ruler
@@ -62,6 +63,7 @@ LAUNCHER_TABS = {
 }
 
 
+@kit.install
 def launcher_calc(d):
     kg = math.pi / 4 * (d["cal"] / 100) ** 2 * d["long"] * 2160
     burn = d["motor"] / 100

@@ -7,6 +7,7 @@ import math
 
 import air_group
 import munitions as ammo
+import parts as kit
 import turrets
 from ballistics import mage_time, shot_range, speed
 
@@ -84,7 +85,10 @@ def fire_rate(cal_cm):
     return min(15.0, 2.0 * (38 / cal_cm) ** 1.4)
 
 
+@kit.install
 def warship(d):
+    fit = d["fit"]
+    mill, big, small_gun, plate = fit.mill, fit.gun, fit.side, fit.plate
     L, B, T, Cb = d["length"], d["beam"], d["draught"], d["fullness"] / 100
     D = L * B * T * Cb * 1.025
     F = 2.2 + 0.024 * L  # freeboard
@@ -100,6 +104,9 @@ def warship(d):
     perhp, burn, note = ENGINES[d["engine"]]
     built = shp / 2 if d["m_engine"] else shp  # an imbued engine gives twice the power
     machinery = built * perhp + 6 + (1400 if d["engine"] in (REACTOR, NUCLEAR) else 0)
+    if mill:
+        machinery = kit.count_engines(d, built, bad, min(12, 3 + D / 2500)) * mill.t * (1.9 if d["engine"] in (REACTOR, NUCLEAR) else 1.12) + 6
+        burn = mill.burn / 1000
     fuel = 0 if d["engine"] in (REACTOR, NUCLEAR) else d["fuel"]
 
     flyers = air_group.calc(d, D)
@@ -118,13 +125,13 @@ def warship(d):
         hull *= 0.92
     fittings = 0.05 * D + crew * 0.18
     hb = 2.0 + 0.33 * T
-    belt = 0.6 * L * hb * 2 * d["belt"] / 1000 * 7.85
-    deck = 0.62 * L * B * 0.8 * d["deck"] / 1000 * 7.85
-    tarm = sum(0.7 + 0.15 * p for p in each) * 2.1 * (0.30 * d["gun"] * tur.size) ** 2 * d["turret"] / 1000 * 7.85 * tur.weight / 1.04
+    belt = 0.6 * L * hb * 2 * d["belt"] / 1000 * 7.85 * plate.weight
+    deck = 0.62 * L * B * 0.8 * d["deck"] / 1000 * 7.85 * plate.weight
+    tarm = sum(0.7 + 0.15 * p for p in each) * 2.1 * (0.30 * d["gun"] * tur.size) ** 2 * d["turret"] / 1000 * 7.85 * tur.weight / 1.04 * plate.weight
     inner = 0.15 * (belt + deck + tarm)
     bulge = 0.022 * D if d["bulge"] else 0
-    main = sum(gun_weight(d["gun"], p) for p in each) * (0.4 + 0.6 * d["barrel"] / 45) * (0.7 + 0.3 * tur.size**2 * tur.weight / 1.04)
-    sec = d["sec"] * gun_weight(d["seccal"], 1) * sw
+    main = sum(gun_weight(d["gun"], p) for p in each) * (0.4 + 0.6 * d["barrel"] / 45) * big.weight * (0.7 + 0.3 * tur.size**2 * tur.weight / 1.04)
+    sec = d["sec"] * gun_weight(d["seccal"], 1) * sw * small_gun.weight
     small = d["aa"] * 2.2 + d["tubes"] * (1.6 * (tp.dia / 53) ** 2 + tp.kg / 1000)
     rounds = 100 if d["gun"] > 25 else 150
     magazine = (guns * rounds * shell_weight(d["gun"]) * fx.weight + d["sec"] * 200 * shell_weight(d["seccal"]) * fx2.weight) * 1.6 / 1000 * d["rounds"] / 100
@@ -166,11 +173,11 @@ def warship(d):
     # combat
     broadside = guns * shell_weight(d["gun"]) * fx.weight + d["sec"] / 2 * shell_weight(d["seccal"]) * fx2.weight
     v0 = speed(d["barrel"], 1.63)
-    far = shot_range(d["gun"], v0, d["telev"]) * (0.6 + 0.4 * min(1, d["gun"] / 38)) * fx.reach if guns else 0
+    far = shot_range(d["gun"], v0, d["telev"]) * (0.6 + 0.4 * min(1, d["gun"] / 38)) * fx.reach * big.reach if guns else 0
     flak = guns > 0 and d["telev"] >= 65 and d["gun"] <= 16
-    weight_min = guns * shell_weight(d["gun"]) * fire_rate(d["gun"]) * tur.loading * tur.aim / 0.99 * ammo.score(fx) + d["sec"] / 2 * shell_weight(d["seccal"]) * fire_rate(d["seccal"]) * sgood * ammo.score(fx2)
-    pen_boost = (2**0.7 if d["m_guns"] else 1) * fx.pen * (d["barrel"] / 45) ** 0.55  # imbued guns give twice the energy
-    belt_eff = d["belt"] * (1.4 if d["m_armour"] else 1) * (1.08 if d["welded"] else 1)
+    weight_min = guns * shell_weight(d["gun"]) * fire_rate(d["gun"]) * tur.loading * tur.aim / 0.99 * ammo.score(fx) * big.fire + d["sec"] / 2 * shell_weight(d["seccal"]) * fire_rate(d["seccal"]) * sgood * ammo.score(fx2) * small_gun.fire
+    pen_boost = (2**0.7 if d["m_guns"] else 1) * fx.pen * big.pen * (d["barrel"] / 45) ** 0.55  # imbued guns give twice the energy
+    belt_eff = d["belt"] * plate.strong * (1.4 if d["m_armour"] else 1) * (1.08 if d["welded"] else 1)
     pen10 = penetration(d["gun"], 10) * pen_boost if guns else 0
     proof = None
     if guns and d["belt"]:
@@ -182,7 +189,7 @@ def warship(d):
     n_magic = d["m_guns"] + d["m_engine"] + d["m_armour"]
     boost = 3 ** (n_magic / 3)  # fully imbued: a match for three ships of her size
 
-    base = (min(1, weight_min / 16000) * 42 + min(1, (belt_eff + 2 * d["deck"]) / 600) * 33 + min(1, d["speed"] / 36) * 15
+    base = (min(1, weight_min / 16000) * 42 + min(1, (belt_eff + 2 * d["deck"] * plate.strong) / 600) * 33 + min(1, d["speed"] / 36) * 15
             + min(1, d["tubes"] / 12) * 5 * min(2.5, tp.use) + 3 * flak + min(1, d["turret"] / 350) * 4 * (tur.prot - 1) * (nt > 0) + flyers.power + min(1, d["missiles"] / 12) * 40 + min(1, d["mines"] / 300) * 15 + min(1, d["charges"] / 60) * 6)
     base *= (1 + 0.12 * d["director"] * (guns > 0) + 0.03 * d["radio"] + 0.03 * d["smoke"] + 0.02 * d["lights"] + 0.12 * d["radar"] + 0.15 * d["fcradar"] * (guns > 0) + 0.04 * d["hydro"])
     power = base * boost
@@ -252,7 +259,7 @@ def warship(d):
         bad.append(f"No room for {d['missiles']} missiles. This hull holds about {int(D / 400)}.")
     elif d["missiles"] and not (d["radar"] or d["fcradar"]):
         warn.append("Missiles but no radar, so she can't guide them.")
-    if d["engine"] == REACTOR:
+    if d["engine"] == REACTOR and not mill:
         warn.append("Fission at sea is still theory. The spice also halves every 30 days.")
     return dict(
         ok=not bad, bad=bad, warn=warn, parts=parts, capacity=D, total=total, spare=spare, steady=steady, gm=gm,
@@ -304,7 +311,9 @@ def classify(d, D):
     return "Torpedo boat" if d["speed"] >= 22 else "Patrol boat"
 
 
+@kit.install
 def airship(d):
+    fit, bad = d["fit"], []
     L, W = d["length"], d["width"]
     V = math.pi / 4 * W**2 * L * 0.66  # gas volume, cubic metres
     lift = V * 1.0 * GASES[d["gas"]] / 1000 * (0.94 if d["rigid"] else 1)
@@ -313,6 +322,8 @@ def airship(d):
     built = hp / 2 if d["m_engine"] else hp
     frame = V * (0.40 if d["rigid"] else 0.36) / 1000 * (max(L / W, 4) / 6.5) ** 0.25
     engines = built * 0.0042
+    if fit.mill:
+        engines = kit.count_engines(d, built, bad, 4 + L / 25) * fit.mill.t * 1.3
     crew = (12 + V / 4500 if d["rigid"] else 4 + V / 3000) + 2 * d["fighters"] + d["cannon"] * 2 + d["tnose"] + d["ttop"] + d["tbelly"] + d["ttail"]
     tur = turrets.air_calc(d)
     load = ammo.bomb_load(d, d["bombs"] * 1000)
@@ -325,7 +336,7 @@ def airship(d):
     total = sum(parts.values())
     spare = lift - total
     cruise = 0.7
-    reach = d["fuel"] * 1000 / (hp * cruise**3 * 0.24) * d["speed"] * cruise if hp else 0
+    reach = d["fuel"] * 1000 / (hp * cruise**3 * (fit.mill.burn if fit.mill else 0.24)) * d["speed"] * cruise if hp else 0
     ceiling = max(0, 8500 * math.log(max(1.0, lift / max(1, total - 0.5 * d["bombs"])))) + 1500
     if d["m_engine"] or d["m_armour"]:
         ceiling *= 1.35
@@ -333,7 +344,7 @@ def airship(d):
     n = d["m_guns"] + d["m_engine"] + d["m_armour"]
     power = (min(1, load.kg / 40000) * 35 * min(1.6, load.use) + min(1, (d["mgs"] + tur.fire) * ammo.BULLETS[d["bullets"]] / 20) * 15 + min(1, d["fighters"] / 6) * 25
              + min(1, d["speed"] / 80) * 15 + min(1, d["armour"] / 10) * 10 + min(1, d["seamines"] / 20) * 10) * (1 + 0.05 * d["radio"] + 0.05 * d["basket"]) * 3 ** (n / 3)
-    warn, bad = [], []
+    warn = []
     if spare < 0:
         bad.append(f"Too heavy to fly by {-spare:,.1f} tonnes. Cut weight, or make it bigger.")
     elif spare > 0.2 * lift:

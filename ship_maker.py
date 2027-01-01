@@ -8,8 +8,14 @@ Compare puts two designs side by side. Battle tests who wins and why. Forces gro
 versions of a design and prices the upgrades. Industry runs a nation's workers on the same calendar as Research: the work
 everything takes comes from the worker sheet in industry.txt, which you can edit.
 
+It looks for a newer version on GitHub each time it starts (see updater.py).
+
 Needs only Python itself (3.9 or newer). On Linux you may also need the tkinter package.
 """
+if __name__ == "__main__":  # first of all, so that a version with a fault in it can still be mended by the next one
+    import updater
+    updater.run()
+
 import json
 import random
 import re
@@ -19,7 +25,7 @@ from pathlib import Path
 
 try:
     import tkinter as tk
-    from tkinter import filedialog, messagebox, ttk
+    from tkinter import filedialog, messagebox, simpledialog, ttk
 except ImportError:
     sys.exit("Ship Maker needs tkinter. On Fedora/Bazzite install python3-tkinter, on Ubuntu python3-tk.")
 
@@ -33,7 +39,9 @@ import air_group
 import economy
 import forces
 import munitions
+import parts
 import research
+import saved_tabs
 import share
 from chooser import ready
 from common import a_an, imbue_text, money, read_design, read_raw, stats, type_name
@@ -56,7 +64,8 @@ COLOURS = {"Hull and fittings": "#7C838B", "Frame and skin": "#7C838B", "Engines
            "Guns and ammo": "#D9A441", "Bombs and guns": "#D9A441", "Aircraft": "#4E6B3A", "Crew and fighters": "#4E6B3A",
            "Batteries": "#5FA8A0", "Weapons": "#D9A441", "Tech": "#8B5E83", "Mines and tech": "#8B5E83", "Crew and armour": "#1F4E79", "Frame and wings": "#7C838B",
            "Barrel": "#7C838B", "Carriage": "#4E6B3A", "Shield": "#1F4E79", "Ammunition": "#D9A441", "Action": "#B5472F", "Stock": "#8B5E34", "Stand": "#1F4E79", "Casing": "#7C838B", "Filling": "#B5472F",
-           "Tanks": "#7C838B", "Warhead": "#B5472F", "Cargo": "#8B5E34", "Hose and nozzle": "#1F4E79", "Body": "#7C838B", "Legs": "#4E6B3A", "Hull and tracks": "#7C838B", "Crew and tech": "#8B5E83"}
+           "Tanks": "#7C838B", "Warhead": "#B5472F", "Cargo": "#8B5E34", "Hose and nozzle": "#1F4E79", "Body": "#7C838B", "Legs": "#4E6B3A", "Breech": "#D9A441", "Cradle": "#4E6B3A", "Plate": "#1F4E79", "Lining": "#8B5E34", "Springs": "#A9683B", "Wheels": "#4E6B3A", "Tracks": "#2A2D31", "Gears": "#D9A441", "Set": "#4E6B3A", "Aerial": "#D9A441",
+           "Block and cylinders": "#7C838B", "Crankshaft": "#2A2D31", "Cooling and pumps": "#5FA8A0", "Boiler": "#2A2D31", "Cylinders": "#7C838B", "Turbine": "#B5472F", "Condenser and pumps": "#5FA8A0", "Compressor": "#4F86A6", "Burners": "#D9A441", "Shield": "#1F4E79", "Reactor": "#5FA8A0", "Hull and tracks": "#7C838B", "Crew and tech": "#8B5E83"}
 
 
 def nice(v):
@@ -177,9 +186,11 @@ class App(tk.Tk):
         for t in self.tabs.tabs():
             self.nametowidget(t).destroy()
         self.vars, self.hints = {}, {}
+        self.gone = parts.hidden(self.d)  # what a fitted part has taken over
         spec = CONTROLS[self.d["kind"]]
         if self.d["kind"] == "Warship":  # the planes have a menu of their own
             spec = {t: rows for t, rows in spec.items() if (t in air_group.TABS) == self.air}
+        spec = {t: rows for t, rows in spec.items() if any(row[0] not in self.gone for row in rows)}
         many = len(spec) > 8  # squeeze the tabs so every name fits
         ttk.Style(self).configure("TNotebook.Tab", padding=(2 if many else 5, 5), font=(self.base[0], 9 if many else 10))
         for title, rows in spec.items():
@@ -188,7 +199,10 @@ class App(tk.Tk):
                 self.hints[title] = ttk.Label(page, wraplength=450, foreground=SOFT)
                 self.hints[title].pack(fill="x", pady=(0, 6))
             for row in rows:
-                self.control(page, *row)
+                if row[0] not in self.gone:
+                    self.control(page, *row)
+            if title != "Magic":
+                self.tab_saver(page, title, [row for row in rows if row[0] not in self.gone])
             if title == "Magic":
                 ttk.Label(page, wraplength=400, foreground=SOFT, text="Enchanting is 1 for 1: enchanting all of something takes as much work again as building it. "
                           "Anything that takes more than 1,000 worker-weeks needs educated mages to do it. Ordinary workers can manage the rest. "
@@ -272,6 +286,67 @@ class App(tk.Tk):
             entry.bind("<FocusOut>", typed)
         self.vars[key] = v
 
+    def tab_saver(self, page, title, rows):
+        """The line at the bottom of a tab that saves its settings, or puts saved ones on."""
+        ttk.Separator(page).pack(fill="x", pady=(12, 6))
+        ttk.Label(page, foreground=SOFT, text=f"Saved “{title}” settings").pack(anchor="w")
+        line = ttk.Frame(page)
+        line.pack(fill="x", pady=(3, 2))
+        have = saved_tabs.fitting(title, rows)
+        box = ttk.Combobox(line, values=list(have), state="readonly" if have else "disabled", width=14)
+        box.pack(side="left", fill="x", expand=True)
+        box.set("Choose one to use it" if have else "None saved yet")
+        box.bind("<<ComboboxSelected>>", lambda e: self.use_tab(have[box.get()][1], box.get()))
+        ttk.Button(line, text="Save these", width=10, command=lambda: self.save_tab(title, rows)).pack(side="left", padx=(6, 0))
+        if have:
+            ttk.Button(line, text="Delete", width=7, command=lambda: self.forget_tab(title, have)).pack(side="left", padx=(4, 0))
+
+    def save_tab(self, title, rows):
+        name = simpledialog.askstring("Save these settings", f"What should these “{title}” settings be called?", parent=self)
+        if not name or not name.strip():
+            return
+        name = " ".join(name.split())[:50]
+        if name in saved_tabs.fitting(title, rows) and not messagebox.askyesno("Replace it?", f"You already have “{title}” settings called {name}. Replace them?"):
+            return
+        try:
+            saved_tabs.save(name, title, rows, self.d)
+        except OSError as e:
+            messagebox.showerror("Can't save that", str(e))
+            return
+        self.rebuild()
+
+    def use_tab(self, values, name):
+        """Puts a saved tab onto this design."""
+        self.d.update(values)
+        self.r = calculate(self.d)
+        self.rebuild()
+        self.later()
+
+    def forget_tab(self, title, have):
+        name = simpledialog.askstring("Delete saved settings", f"Type the name of the “{title}” settings to delete:\n" + ", ".join(have), parent=self)
+        name = " ".join((name or "").split())
+        if not name:
+            return
+        if name not in have:
+            messagebox.showinfo("Not found", f"There are no “{title}” settings called {name}.")
+            return
+        try:
+            saved_tabs.forget(have[name][0])
+        except OSError as e:
+            messagebox.showerror("Can't delete that", str(e))
+        self.rebuild()
+
+    def rebuild(self):
+        """Draws the controls again, and stays on the same tab at the same place."""
+        here = self.tabs.tab(self.tabs.select(), "text") if self.tabs.tabs() else None
+        self.build_tabs()
+        self.go_to_tab(here)
+
+    def go_to_tab(self, title):
+        for t in self.tabs.tabs():
+            if self.tabs.tab(t, "text") == title:
+                self.tabs.select(t)
+
     # changes --------------------------------------------------------------
     def load(self, d):
         munitions.refresh()
@@ -311,6 +386,10 @@ class App(tk.Tk):
     def changed(self, key, value):
         if self.d.get(key) != value:
             self.d[key] = value
+            parts.chosen(self.d, key, self.r)
+            if parts.hidden(self.d) != self.gone or (key == "type" and self.d["kind"] == "Engine"):  # another engine type, or a part of your own, needs other controls
+                self.r = calculate(self.d)
+                self.after_idle(self.rebuild)
             self.later()
 
     def later(self):
@@ -344,7 +423,7 @@ class App(tk.Tk):
         first = next(iter(KINDS[kind].PRESETS))
         if kind == "Aircraft":  # start from something that can fly from this ship
             first = "Carrier fighter" if ship["flightdeck"] else "Torpedo seaplane"
-        new = dict(old or KINDS[kind].PRESETS[first], nation=ship["nation"])
+        new = dict(old or (parts.start(ship, key, self.r) if kind in parts.PARTS else KINDS[kind].PRESETS[first]), nation=ship["nation"])
         mine = bool(old) and old["name"] not in KINDS[kind].PRESETS
         if not mine:
             new["name"] = make_name(kind, ship["nation"])
@@ -385,14 +464,13 @@ class App(tk.Tk):
         munitions.refresh()
         if name:
             ship[back["key"]] = name
+            parts.chosen(ship, back["key"])
         self.load(ship)
         self.preset.set(back["preset"])
-        for t in self.tabs.tabs():
-            if self.tabs.tab(t, "text") == back["tab"]:
-                self.tabs.select(t)
+        self.go_to_tab(back["tab"])
 
     def name_free(self, d):
-        """Built-in planes, shells, bombs and torpedoes keep their names."""
+        """Built-in planes, shells, engines and so on keep their names."""
         if d["kind"] in munitions.BUILDERS and (not d["name"].strip() or d["name"] in KINDS[d["kind"]].PRESETS or d["name"] in munitions.TAKEN):
             messagebox.showerror("Pick another name", "Give it a name of its own first. That one is empty or belongs to a built-in design.")
             return False
@@ -729,7 +807,7 @@ def lore_card(d, r):
     wide = d.get("beam", d.get("width", d.get("span")))
     if wide:
         out.append(f"**Size:** {d['length']:g} m long, {wide:g} m wide  ")
-    out += [f"**{a}:** {b}  " for a, b in stats(d, r)] + KINDS[d["kind"]].card(d, r)
+    out += [f"**{a}:** {b}  " for a, b in stats(d, r)] + [line.replace(" 1,000,000 km", " unlimited") for line in KINDS[d["kind"]].card(d, r)]
     out.append(f"**Worker sheet:** {industry.sentence(d, r)}  ")
     gear = [label.split(" (")[0].lower() for key, label, *spec in CONTROLS[d["kind"]].get("Tech", []) if d[key] and not spec]
     if d.get("missiles"):
@@ -748,4 +826,7 @@ def lore_card(d, r):
 
 
 if __name__ == "__main__":
-    App().mainloop()
+    app = App()
+    if updater.status:
+        app.title(f"Ship Maker ({updater.status})")
+    app.mainloop()

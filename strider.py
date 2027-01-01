@@ -2,6 +2,7 @@
 import math
 
 import munitions as ammo
+import parts as kit
 from aircraft import person, roundel
 from ballistics import blast, punch, shot_range, speed
 from nations import NATIONS, flag
@@ -72,7 +73,10 @@ def tidy(name):
     return name.split(" (")[0].lower()
 
 
+@kit.install
 def calc(d):
+    fit = d["fit"]
+    mill, tube = fit.mill, fit.gun
     s = shape(d)
     H, leg, trunk, W, D, t = s["H"], s["leg"], s["trunk"], s["wide"], s["deep"], s["thick"]
     vol = trunk * W * D * 0.78
@@ -80,8 +84,8 @@ def calc(d):
     f, rest = skin(W, trunk, D)
     pads = 2 * (0.17 * H * d["bulk"] / 100) ** 2 * 1.6
     head = (0.075 * H) ** 2 * 5
-    armour = (f * d["front"] + (rest * 0.62 + pads) * d["side"] + head * d["front"]) * D8 * 0.86
-    legplate = 2 * math.pi * t * leg * 0.72 * d["legarm"] * D8
+    armour = (f * d["front"] + (rest * 0.62 + pads) * d["side"] + head * d["front"]) * D8 * 0.86 * fit.plate.weight
+    legplate = 2 * math.pi * t * leg * 0.72 * d["legarm"] * D8 * fit.plate.weight
     arms = [d["right"], d["left"]]
     tops = [d["top1"], d["top2"]]
     fx = ammo.shells(d)
@@ -91,7 +95,7 @@ def calc(d):
     n_gun, n_how, n_rapid = count(GUN, arms) * d["guns"], count(HOW, arms) * d["guns"], count(RAPID, arms) * d["guns"]
     shell = 0.0159 * cal**3 * fx.weight / 1000
     rcal = min(cal, 8.0)  # the rapid guns stay small, however big the main guns are
-    barrel_t = 0.0016 * cal**3 * d["barrel"] / 45 * 1.7 + 0.06
+    barrel_t = 0.0016 * cal**3 * d["barrel"] / 45 * 1.7 * tube.weight + 0.06
     load = (n_gun + n_how) * shell * 1.45 * d["rounds"] + n_rapid * 0.0159 * rcal**3 / 1000 * 1.45 * d["rounds"] * 8
     weapons = (n_gun + 0.75 * n_how) * barrel_t + n_rapid * (0.0016 * rcal**3 * 6 * 1.4 + 0.12) + load
     limb = 0.00042 * H**3 * d["bulk"] / 100  # one bare arm with its machinery
@@ -104,7 +108,9 @@ def calc(d):
     frame = 0.105 * vol * (0.85 if d["alloy"] else 1) + 0.0010 * H**2.6
     legs = 2 * 7.85 * 0.16 * math.pi / 4 * t * t * leg + 2 * 0.30 * s["foot"] * s["length"] * max(0.4, 0.03 * H) + 0.0006 * H**3
     per_hp, eff, burn = ENGINES[d["drive"]]
-    engines = d["hp"] * per_hp + (40 if d["drive"] == "Uranium reactor" else 0.4) + 0.05 * d["cool"]
+    if mill:
+        burn = mill.burn * 0.95
+    engines = kit.engine(d, d["hp"] * per_hp + (40 if d["drive"] == "Uranium reactor" else 0.4), 0.0025, 0.62 if d["drive"][0] in "SU" else 1) + 0.05 * d["cool"]
     tech = 0.10 * d["crew"] + (0.4 + 0.004 * vol) * d["sealed"] + 0.15 * d["radio"] + 0.1 * d["smoke"] + 0.0002 * H**2.6 * d["sinkrods"] + (0.0004 * H**3) * d["chapel"] + 0.1 * d["spikes"]
     parts = {"Body": frame, "Legs": legs + legplate, "Engines": engines, "Fuel": d["fuel"], "Armour": armour, "Weapons": weapons, "Crew and tech": tech}
     total = sum(parts.values())
@@ -130,16 +136,17 @@ def calc(d):
     hot += count(ROCKETS, tops) * d["tubes"] * 0.25 + (count(FLAME, arms) + (d["chest"] == FLAME)) * 0.35 * H + (3.2 * H if d["chest"] == BEAM else 0)
     cold = d["cool"] * (1.2 if d["sinkrods"] else 1)
     steady = min(1, cold / max(0.1, hot))
-    tough = (1.4 if d["m_armour"] else 1) * (1.15 if d["alloy"] else 1)
+    tough = fit.plate.strong * (1.4 if d["m_armour"] else 1) * (1.15 if d["alloy"] else 1)
     fr, sd = d["front"] * tough, d["side"] * tough
     proof = "Rifles" if sd < 13 else "Heavy MGs" if fr < 24 else "Light cannon" if fr < 40 else "Field guns" if fr < 75 else "Nearly anything" if fr < 170 else "Most big guns"
     angle = 25
     shots = {}  # what each kind of gun can do: reach in km, armour beaten in mm
     boost = 1.6 if d["m_guns"] else 1
+    bore, throw = boost * tube.pen, tube.reach
     if n_gun:
-        shots[GUN] = (shot_range(cal, v0[GUN], angle) * fx.reach, punch(cal, v0[GUN]) * boost * fx.pen)
+        shots[GUN] = (shot_range(cal, v0[GUN], angle) * fx.reach * throw, punch(cal, v0[GUN]) * bore * fx.pen)
     if n_how:
-        shots[HOW] = (shot_range(cal, v0[HOW], 45) * fx.reach, punch(cal, v0[HOW]) * 0.8 * boost * fx.pen)
+        shots[HOW] = (shot_range(cal, v0[HOW], 45) * fx.reach * throw, punch(cal, v0[HOW]) * 0.8 * bore * fx.pen)
     if n_rapid:
         shots[RAPID] = (shot_range(rcal, speed(50, 1.05), 15), punch(rcal, speed(50, 1.05)) * boost)
     if count(TURRET, tops):
@@ -148,7 +155,7 @@ def calc(d):
         shots[FIST] = (0.01, 60 + 7 * H)
     far = max([x for x, _ in shots.values()] + [2.5 + 0.12 * tcal] * (ROCKETS in tops), default=0)
     pen = max([y for _, y in shots.values()], default=0)
-    fire = (n_gun * cal**1.7 * 0.55 + n_how * cal**1.7 * 0.45) * ammo.score(fx) * 0.35 + n_rapid * rcal**1.4 * 1.1 + count(TURRET, tops) * tcal**1.5 * 0.35 + count(ROCKETS, tops) * d["tubes"] * tcal**0.9 * 0.12 + count(FLAK, tops) * d["flak"] * 0.8 + 0.7 * d["mgs"] + (count(FIST, arms) + count(BLADE, arms)) * 0.5 * H + 0.6 * H * (d["chest"] == BEAM)
+    fire = (n_gun * cal**1.7 * 0.55 + n_how * cal**1.7 * 0.45) * ammo.score(fx) * 0.35 * tube.fire + n_rapid * rcal**1.4 * 1.1 + count(TURRET, tops) * tcal**1.5 * 0.35 + count(ROCKETS, tops) * d["tubes"] * tcal**0.9 * 0.12 + count(FLAK, tops) * d["flak"] * 0.8 + 0.7 * d["mgs"] + (count(FIST, arms) + count(BLADE, arms)) * 0.5 * H + 0.6 * H * (d["chest"] == BEAM)
     magic = d["m_engine"] + d["m_guns"] + d["m_armour"]
     # the same scale as tanks and walkers, but it carries on past 100: a Detriment is worth a good many tanks
     power = 0.5 * (12 * (fire * (0.4 + 0.6 * steady) * (1.15 if d["stab"] else 1)) ** 0.62 + 2.2 * (fr + sd) ** 0.62 + 2.2 * total**0.42 + 0.5 * kmh) * 3 ** (magic / 3) * (1 + 0.05 * d["radio"] + 0.03 * d["night"])
@@ -175,7 +182,7 @@ def calc(d):
         bad.append("The engine can hardly move it. It needs more power.")
     if n_gun + n_how:
         ammo.shell_faults(d, bad)
-        kick = max(1, d["guns"]) * shell * 1000 * v0[GUN if n_gun else HOW] / (total * 1000)
+        kick = max(1, d["guns"]) * shell * 1000 * v0[GUN if n_gun else HOW] / (total * 1000) * tube.kick
         if kick > 0.09 * math.sqrt(H):
             warn.append("Firing the big guns while it walks could tip it over. It has to stop and brace first.")
     if steady < 0.999:

@@ -8,7 +8,7 @@ import industry
 import refit
 import research as lab
 from chooser import pick, table
-from common import price, time_text
+from common import LOOSE, price, time_text
 from kinds import NATIONS, calculate
 from sheet_menu import SheetMenu
 
@@ -478,7 +478,7 @@ class BudgetMenu(tk.Toplevel):
 
     def force(self):
         nation = self.nation.get()
-        own = [o for o in eco.of(nation)["owned"] if o["design"] and o["design"]["kind"] not in ("Shell", "Bomb", "Torpedo")]
+        own = [o for o in eco.of(nation)["owned"] if o["design"] and o["design"]["kind"] not in LOOSE]
         if not own:
             return self.say(f"{nation} doesn't own any designs yet.", BAD)
         own.sort(key=lambda o: -calculate(o["design"])["cost"] * o["n"])

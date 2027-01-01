@@ -23,7 +23,7 @@ def value(text):
             return [rank.index(text) / 1000]
     if text in ("None", "Nothing", "No", "Same as normal", "One shot"):
         return [0]
-    if text in ("Months", "Years", "As long as you like"):
+    if text in ("Months", "Years", "Unlimited", "As long as you like"):
         return [1e12 + len(text)]
     out = []
     for m in re.finditer(r"([\d,]*\.?\d+)([mk]\b)?\s*([a-z%]+)?", text):

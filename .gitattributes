@@ -1,0 +1,2 @@
+# keeps Windows line endings in the starter
+*.bat -text

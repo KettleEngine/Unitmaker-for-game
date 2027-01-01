@@ -1,6 +1,7 @@
 """Helicopters, troop carriers (half-tracks and the like) and landing craft. Rules of thumb tuned against 1940s and 1950s types."""
 import math
 
+import parts as kit
 from ballistics import mage_time
 from nations import NATIONS, flag
 from rockets import DARK, INK, STEEL, tint, tonnes, tracks, weeks, wheel
@@ -28,15 +29,19 @@ HELI_TABS = {
 }
 
 
+@kit.install
 def heli_calc(d):
+    mill = d["fit"].mill
     L, W, R = d["long"], d["wide"], d["rotor"] / 2
     per, thirst = ENGINES[d["engine"]]
+    if mill:
+        thirst = mill.burn * 1.3
     two = d["rotors"] != ROTORS[0]
     disc = math.pi * R * R * (1.75 if d["rotors"] == ROTORS[1] else 1.15 if two else 1)
     hp = d["hp"] * (2 if d["m_engine"] else 1)
     frame = 11.5 * L * W**1.1 * (1 if d["closed"] else 0.8) + 40
     rotor = (1.05 * d["rotor"] ** 1.55 * (0.7 + 0.1 * d["blades"])) * (1.85 if two else 1.12) + d["hp"] * 0.24
-    engine = d["hp"] * per + 40
+    engine = mill.t * 1000 * d["mills"] * 1.05 + 40 if mill else d["hp"] * per + 40
     plate = (W * 2.2) * d["armour"] * 7.85
     guns = 28 * d["mgs"] + 11 * d["rockets"]
     tech = 55 * d["winch"] + 60 * d["doctor"] + 30 * d["radio"] + 45 * d["night"] + (0.05 * L * 220) * d["floats"]
@@ -187,26 +192,29 @@ TROOP_TABS = {
 }
 
 
+@kit.install
 def troop_calc(d):
+    fit = d["fit"]
+    mill, gear = fit.mill, fit.gear
     L, W, H = d["long"], d["wide"], d["high"]
     frame_w, top, mud, touch = DRIVES[d["drive"]]
     d8 = 7.85 / 1000
-    frame = frame_w * L * W * (1 + d["track"] / 200) * 0.62
-    plate = (W * H * 1.1 * d["front"] + (2 * L * H * 0.62 + W * H * 0.8) * d["side"] + L * W * 0.75 * d["side"] * 0.6 * d["roof"] + L * W * 0.8 * d["side"] * 0.5) * d8
-    engine = d["hp"] * (0.0066 if d["diesel"] else 0.0056) + 0.15
+    frame = frame_w * L * W * (1 + d["track"] / 200) * 0.62 * gear.weight
+    plate = (W * H * 1.1 * d["front"] + (2 * L * H * 0.62 + W * H * 0.8) * d["side"] + L * W * 0.75 * d["side"] * 0.6 * d["roof"] + L * W * 0.8 * d["side"] * 0.5) * d8 * fit.plate.weight
+    engine = kit.engine(d, d["hp"] * (0.0066 if d["diesel"] else 0.0056) + 0.15, 0.0020)
     guns = 0.09 * d["mgs"] + (0.10 + 0.035 * d["gun"] ** 2) * bool(d["gun"])
     tech = 0.10 * d["radio"] + 0.25 * d["winch"] + 0.06 * d["smoke"] + 0.05 * L * W * d["amphib"] + 0.35 * d["sealed"] + 0.25 * d["nbc"] + 0.05 * d["night"] + 0.4 * (d["job"] == JOBS[2]) + 0.15 * (d["job"] == JOBS[1])
     people = 0.105 * (d["crew"] + d["seats"])
     parts = {"Hull and tracks": frame, "Engines": engine, "Fuel": d["fuel"] / 1000, "Armour": plate, "Weapons": guns, "Crew and tech": people + tech}
     total = sum(parts.values())
     area = L * touch * 4 * d["track"] / 100
-    capacity = area * (13 if d["drive"] != "Wheels" else 30)
+    capacity = area * (13 if d["drive"] != "Wheels" else 30) * gear.spread
     hp = d["hp"] * (2 if d["m_engine"] else 1)
-    pull = max(0, hp * 0.085 - total * 0.12)
-    kmh = min(top, hp / total * 4.2)
-    rough = kmh * mud * min(1, 0.55 / (total / area / 10)) ** 0.4
-    reach = d["fuel"] / (d["hp"] * (0.21 if d["diesel"] else 0.33)) * kmh * 0.62
-    tough = (1.15 if d["alloy"] else 1) * (1.4 if d["m_armour"] else 1)
+    pull = max(0, hp * 0.085 * gear.pull - total * 0.12)
+    kmh = min(top * gear.top, hp / total * 4.2 * gear.pull * min(1, gear.ride / 0.9) ** 0.4)
+    rough = kmh * min(0.95, mud * gear.ride**0.4 * gear.grip) * min(1, 0.55 / (total / area / 10)) ** 0.4
+    reach = d["fuel"] / (d["hp"] * (mill.burn * 1.35 if mill else 0.21 if d["diesel"] else 0.33)) * kmh * 0.62
+    tough = fit.plate.strong * (1.15 if d["alloy"] else 1) * (1.4 if d["m_armour"] else 1)
     f, sd = d["front"] * tough, d["side"] * tough
     proof = "Nothing" if sd < 7 else "Rifles" if sd < 13 else "Heavy MGs" if f < 36 else "Light cannon"
     pen = 9 * d["gun"] if d["gun"] else 7 if d["mgs"] else 0
@@ -344,7 +352,9 @@ CRAFT_TABS = {
 }
 
 
+@kit.install
 def craft_calc(d):
+    fit, bad = d["fit"], []
     L, W, T = d["long"], d["wide"], d["draught"]
     D = L * W * T * 0.70 * 1.025
     high = max(1.5, W * 0.30) if L < 60 else W * 0.55
@@ -354,16 +364,18 @@ def craft_calc(d):
     froude = v / math.sqrt(9.81 * L)
     hp = (0.0105 * D ** (2 / 3) * d["speed"] ** 3 * (1 + 7 * max(0, froude - 0.30) ** 1.5) + 12)
     engine = hp * 0.0085 / (2 if d["m_engine"] else 1) + 0.2
-    plate = (2 * L * 0.45 * 1.5 + 6) * d["armour"] * 7.85 / 1000
+    if fit.mill:
+        engine = kit.count_engines(d, hp / (2 if d["m_engine"] else 1), bad, 6) * fit.mill.t * 1.3 + 0.2
+    plate = (2 * L * 0.45 * 1.5 + 6) * d["armour"] * 7.85 / 1000 * fit.plate.weight
     guns = 0.12 * d["mgs"] + 0.9 * d["cannon"] + 0.045 * d["rockets"]
     load = 0.11 * d["troops"] + d["tanks"] * d["tankt"] + d["cargo"]
     tech = 0.3 * d["radio"] + 0.4 * d["smoke"] + (0.12 * (d["crew"] + d["troops"]) + 1) * d["kitchen"] + 0.12 * d["crew"]
     parts = {"Hull and fittings": hull, "Engines": engine, "Fuel": d["fuel"], "Armour": plate, "Guns and ammo": guns, "Cargo": load, "Tech": tech}
     total = sum(parts.values())
-    reach = d["fuel"] * 1000 / max(1, hp * 0.19) * d["speed"] * 1.852 * 0.9
+    reach = d["fuel"] * 1000 / max(1, hp * (fit.mill.burn * 1.1 if fit.mill else 0.19)) * d["speed"] * 1.852 * 0.9
     beach = T * 0.42
     unload = ((d["troops"] / 40) * 0.7 + d["tanks"] * 1.1 + d["cargo"] / 12) * slow + 1
-    bad, warn = [], []
+    warn = []
     if total > D:
         bad.append(f"Too heavy by {total - D:,.1f} tonnes: she sinks. Carry less, or make her bigger or deeper.")
     floor = L * W * 0.62
@@ -389,7 +401,7 @@ def craft_calc(d):
     if not load and not d["rockets"]:
         warn.append("She carries nothing to land.")
     kind = "Rocket landing craft" if d["rockets"] >= 100 else "Tank landing ship" if L >= 70 and d["tanks"] else "Tank landing craft" if d["tanks"] >= 2 else "Vehicle landing craft" if d["tanks"] else "Assault ship" if L >= 70 else "Supply landing craft" if d["cargo"] > d["troops"] * 0.11 else "Landing craft"
-    power = min(1.6, (load / 90) ** 0.5) * 26 + min(1, d["speed"] / 14) * 10 + min(1.2, d["armour"] / 12) * 10 + min(1.6, d["cannon"] / 5) * 10 + min(1.3, d["mgs"] / 5) * 5 + min(1.5, d["rockets"] / 300) * 22 + min(1, 9 / unload) * 8 + min(1, 0.8 / max(0.3, beach)) * 6
+    power = min(1.6, (load / 90) ** 0.5) * 26 + min(1, d["speed"] / 14) * 10 + min(1.2, d["armour"] * fit.plate.strong / 12) * 10 + min(1.6, d["cannon"] / 5) * 10 + min(1.3, d["mgs"] / 5) * 5 + min(1.5, d["rockets"] / 300) * 22 + min(1, 9 / unload) * 8 + min(1, 0.8 / max(0.3, beach)) * 6
     n = 3 ** ((d["m_engine"] + d["m_guns"] + d["m_armour"]) / 3)
     hours = guns * 2600 * d["m_guns"] + engine * 2600 * d["m_engine"] + (plate + hull * 0.4) * 900 * d["m_armour"]
     return dict(ok=not bad, bad=bad, warn=warn, parts=parts, capacity=D, total=total, spare=D - total, type=kind, hp=hp, reach=reach, beach=beach, unload=unload, load=load, high=high, power=power * n, hours=hours, years=mage_time(hours, d["mages"]), months=0.5 + D**0.55 / 7,

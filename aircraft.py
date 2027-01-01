@@ -2,6 +2,7 @@
 import math
 
 import munitions as ammo
+import parts as kit
 import turrets
 from nations import NATIONS, flag
 from ship_draw import line, oval, person, poly, rect
@@ -45,7 +46,9 @@ TABS = {
 }
 
 
+@kit.install
 def calc(d):
+    mill = d["fit"].mill
     n = WINGS.index(d["wings"]) + 1
     S = d["span"] * d["chord"] * (0.94 if n == 1 else n * 0.90)
     hp = d["hp"] * d["engines"]
@@ -56,7 +59,7 @@ def calc(d):
         land = 230
     fuel = d["fuel"] * (1.5 if d["droptanks"] else 1)
     structure = S * (9.2 + 0.20 * d["span"]) * (1.30 if n == 1 else 1.0) * heavy * (1.12 if d["swept"] else 1) + 13 * d["length"] + 0.55 * d["length"] ** 2
-    engines = hp * POWERS[d["power"]] + 45 * d["engines"]
+    engines = mill.t * 1000 * d["engines"] + 45 * d["engines"] if mill else hp * POWERS[d["power"]] + 45 * d["engines"]
     gear = (0.075 if d["floats"] else 0.035) * (structure + engines) + (60 if d["floats"] else 15)
     tur, bm, tp = turrets.air_calc(d), ammo.bomb_load(d, d["bombs"]), ammo.torpedo(d, True)
     guns = d["mgs"] * 27 + tur.kg
@@ -69,7 +72,7 @@ def calc(d):
     limit_wing = S * 0.6125 * cl * (land / 3.6) ** 2 / 9.81  # must land slowly enough for its frame
     limit_power = wing_hp * (12.5 if land < 120 else 6.5 if not jet else 5.5)
     capacity = min(limit_wing, limit_power)
-    cd = {1: 0.052, 2: 0.047, 3: 0.052}[n] + 0.013 * d["floats"] + 0.0015 * (d["engines"] - 1) + 0.0006 * d["mgs"] + tur.drag * 40 / max(40, S) + (0.004 if d["torpedo"] or d["bombs"] else 0) - 0.002 * d["closed"]
+    cd = {1: 0.052, 2: 0.047, 3: 0.052}[n] + 0.013 * d["floats"] + 0.0015 * (d["engines"] - 1) + 0.0006 * d["mgs"] + tur.drag * 40 / max(40, S) + (0.004 if d["torpedo"] or d["bombs"] else 0) - 0.002 * d["closed"] + (0.003 if mill and mill.air else 0)
     cd = cd * slip * (0.72 if jet else 1) + 0.002 * d["droptanks"]
     watts = wing_hp * 746 * 0.72
     push = lambda v: watts * min(1.6, v / 150) * (1.35 if d["power"] == BURNER else 1) if jet else watts  # a jet pulls equally hard at any speed
@@ -86,7 +89,7 @@ def calc(d):
     drag = 0.6125 * S * vc**3 * (cd + c * c / (math.pi * ar * 0.75))
     climb = (push(vc) * 0.80 - drag) / (total * 9.81)
     ceiling = min(20000, max(0, (3400 if jet or d["power"] == SUPER else 2600) * math.log(max(1, climb / 0.42))))
-    reach = fuel / (hp * 0.62 * (0.22 if d["power"] == BURNER else 0.17 if jet else 0.235)) * v * 3.6 * 0.82
+    reach = fuel / (hp * 0.62 * (mill.burn if mill else 0.22 if d["power"] == BURNER else 0.17 if jet else 0.235)) * v * 3.6 * 0.82
     turn = stall**2 * 2.2 / 9.81 / max(0.35, min(1, climb / 5)) ** 0.5
     k = d["m_engine"] + d["m_guns"] + d["m_armour"]
     power = (min(1.3, (d["mgs"] * (1 if d["sync"] or d["engines"] > 1 or d["crew"] > 1 else 0.5) + tur.fire * 1.3) * ammo.BULLETS[d["bullets"]] / 6) * 30 + (min(1, v * 3.6 / 300) + max(0, v * 3.6 / 300 - 1.1) * 0.6) * 25 + min(1, 50 / max(20, turn)) * 15
@@ -358,4 +361,5 @@ def views(d, r):
     return [("Side", s, False), ("From above", t, False)]
 
 
+kit.equip("Aircraft", DEFAULT, PRESETS, TABS)
 ammo.register("Aircraft", DEFAULT, PRESETS, TABS)  # so ships can carry them

@@ -154,7 +154,7 @@ def settle(raw):
 def facts(d, r):
     """The extra lines under the numbers: [(label, text)]."""
     out = []
-    for text in KINDS[d["kind"]].card(d, r):
+    for text in (line.replace(" 1,000,000 km", " unlimited") for line in KINDS[d["kind"]].card(d, r)):
         m = re.match(r"\*\*(.+?):\*\*\s*(.*)", text)
         if m:
             parts = [t for t in re.sub(r"\*+", "", m.group(2)).strip().rstrip(".").split(", ") if not re.match(r"0 (?!mm)", t)]  # no need to list what she doesn't have

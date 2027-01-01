@@ -2,6 +2,7 @@
 import math
 
 import munitions as ammo
+import parts as kit
 import turrets
 from ballistics import shot_range, speed
 from nations import NATIONS, flag
@@ -33,7 +34,10 @@ TABS = {
 }
 
 
+@kit.install
 def calc(d):
+    fit, bad = d["fit"], []
+    mill, piece = fit.mill, fit.gun
     L, W = d["length"], d["width"]
     D = 0.284 * L * W**2
     Ds = D * 1.2
@@ -53,10 +57,12 @@ def calc(d):
     engines = f * (0.034 * hp + 0.030 * ehp)
     if d["nuclear"]:  # one plant drives her above and below
         engines = f * (0.011 * max(hp, ehp) + 180)
+    if mill:
+        engines = kit.count_engines(d, f * (max(hp, ehp) if d["nuclear"] else hp), bad, 4) * mill.t * (0.75 if d["nuclear"] else 1.25) + (20 if d["nuclear"] else f * 0.030 * ehp)
     tubes = d["bow"] + d["stern"]
     big = d["mount"] == "Watertight turret"
-    gun = nguns * d["per"] * (gun_weight(d["gun"], 1) * 0.7 * (0.4 + 0.6 * d["barrel"] / 45) * mw * (tur.weight * tur.size**2 if big else 1) + 200 * 0.0159 * d["gun"] ** 3 * 1.6 * fx.weight / 1000)
-    far = shot_range(d["gun"], speed(d["barrel"], 1.63), d["telev"]) * 0.75 * fx.reach if nguns else 0
+    gun = nguns * d["per"] * (gun_weight(d["gun"], 1) * 0.7 * (0.4 + 0.6 * d["barrel"] / 45) * piece.weight * mw * (tur.weight * tur.size**2 if big else 1) + 200 * 0.0159 * d["gun"] ** 3 * 1.6 * fx.weight / 1000)
+    far = shot_range(d["gun"], speed(d["barrel"], 1.63), d["telev"]) * 0.75 * fx.reach * piece.reach if nguns else 0
     weapons = tubes * 4 * (tp.dia / 53) ** 2 + d["torps"] * tp.kg / 1000 + d["mines"] * 0.95 + gun + d["aa"] * 0.6
     tech = 2.0 * d["hydro"] + 1.2 * d["radio"] + 0.8 * d["periscope"] + 0.5 * d["net"] + 3 * d["snorkel"]
     parts = {"Hull and fittings": hull + fittings, "Engines": engines, "Fuel": 0 if d["nuclear"] else d["fuel"], "Batteries": d["battery"], "Weapons": weapons, "Tech": tech}
@@ -71,7 +77,7 @@ def calc(d):
     if d["nuclear"]:
         under, sprint = 60000, 24 * 60
     cruise = 8.0
-    reach = d["fuel"] / ((D ** (2 / 3) * cruise**3 / 160 * 1.15 + D * 0.03) * 0.00023) * cruise
+    reach = d["fuel"] / ((D ** (2 / 3) * cruise**3 / 160 * 1.15 + D * 0.03) * (mill.burn * 0.0013 if mill and mill.burn else 0.00023)) * cruise
     if d["nuclear"]:
         reach = 60000
     crew = 0.115 * D**0.90 + 4 if D < 900 else 8 + D * 0.0445
@@ -79,11 +85,11 @@ def calc(d):
     n = d["m_engine"] + d["m_guns"] + d["m_armour"]
     boost = 3 ** (n / 3)
     power = ((min(1, tubes / 8) * 30 + min(1, d["torps"] / 20) * 20) * min(1.8, tp.use) + min(1, d["mines"] / 40) * 15 + min(1, under / 150) * 12
-             + min(1, d["depth"] / 120) * 10 + min(1, d["speed"] / 20) * 8 + min(1, nguns * d["per"] * d["gun"] / 15) * 5 * ammo.score(fx)) * boost * (1 + 0.08 * d["hydro"] + 0.05 * d["radio"] + 0.06 * d["snorkel"] + 0.5 * d["nuclear"]) * (1 + max(0, d["subspeed"] - 10) * 0.03)
+             + min(1, d["depth"] / 120) * 10 + min(1, d["speed"] / 20) * 8 + min(1, nguns * d["per"] * d["gun"] / 15) * 5 * ammo.score(fx) * piece.fire) * boost * (1 + 0.08 * d["hydro"] + 0.05 * d["radio"] + 0.06 * d["snorkel"] + 0.5 * d["nuclear"]) * (1 + max(0, d["subspeed"] - 10) * 0.03)
     if not d["periscope"]:
         power *= 0.6
     hours = weapons * 700 * d["m_guns"] + engines * 900 * d["m_engine"] + hull * 220 * d["m_armour"]
-    bad, warn = [], []
+    warn = []
     if spare < 0:
         bad.append(f"Too heavy by {-spare:,.0f} tonnes: she would sink and stay down.")
     elif spare > 0.12 * D:
