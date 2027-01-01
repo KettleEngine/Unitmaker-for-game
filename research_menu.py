@@ -1,7 +1,8 @@
 """The Research window: every nation's progress through the tech tree."""
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import ttk
 
+import pane
 import research as lab
 from nations import NATIONS
 
@@ -13,7 +14,7 @@ def rp(v):
     return f"{v:,.0f}" if abs(v - round(v)) < 0.05 else f"{v:,.1f}"
 
 
-class ResearchMenu(tk.Toplevel):
+class ResearchMenu(pane.Pane):
     def __init__(self, app, tech=None):
         super().__init__(app)
         self.app = app
@@ -295,11 +296,11 @@ class ResearchMenu(tk.Toplevel):
         if not n or not lab.ready(nation, n):
             return
         if not v:
-            return messagebox.showinfo("How much?", "Type how many RP to put in.", parent=self)
+            return pane.showinfo("How much?", "Type how many RP to put in.", parent=self)
         self.typed_bank()
         if not lab.can_spend(nation, n):
             kind = {"P": "peacetime ", "W": "wartime ", "D": ""}[lab.TREE[n].tag]
-            return messagebox.showinfo("Not enough RP", f"{nation} has no {kind}RP saved up. Press Next week to earn some, or type an amount at the top.", parent=self)
+            return pane.showinfo("Not enough RP", f"{nation} has no {kind}RP saved up. Press Next week to earn some, or type an amount at the top.", parent=self)
         spent = lab.invest(nation, n, v)
         self.saved(f"{n} is researched!" if n in lab.done(nation) else f"{rp(spent)} RP put in.")
 
@@ -307,12 +308,12 @@ class ResearchMenu(tk.Toplevel):
         n, nation = self.pick, self.nation.get()
         if n in lab.done(nation):
             more = lab.built_on(nation, n)
-            if more and not messagebox.askyesno("Take it back?", f"{len(more)} other tech{'s rely' if len(more) > 1 else ' relies'} on this, and will be taken back too. The RP isn't refunded. Carry on?", parent=self):
+            if more and not pane.askyesno("Take it back?", f"{len(more)} other tech{'s rely' if len(more) > 1 else ' relies'} on this, and will be taken back too. The RP isn't refunded. Carry on?", parent=self):
                 return
             lab.undo(nation, n)
             return self.saved("Taken back.")
         first = [m for m in lab.missing(nation, lab.chain([n])) if m != n]
-        if first and not messagebox.askyesno("Unlock those too?", f"This needs {len(first)} other tech{'s' * (len(first) > 1)} first. Mark {'them' if len(first) > 1 else 'it'} as researched too?", parent=self):
+        if first and not pane.askyesno("Unlock those too?", f"This needs {len(first)} other tech{'s' * (len(first) > 1)} first. Mark {'them' if len(first) > 1 else 'it'} as researched too?", parent=self):
             return
         lab.grant(nation, [n])
         self.saved("Marked as researched, without spending any RP.")
@@ -322,7 +323,7 @@ class ResearchMenu(tk.Toplevel):
         new = lab.missing(nation, [n for n in lab.TREE if lab.earliest([n]) <= year])
         if not new:
             return self.note.config(text=f"{nation} already has everything up to {year}.")
-        if messagebox.askyesno("Unlock them all?", f"Give {nation} all {len(new)} techs up to {year} that it doesn't have, without spending RP?", parent=self):
+        if pane.askyesno("Unlock them all?", f"Give {nation} all {len(new)} techs up to {year} that it doesn't have, without spending RP?", parent=self):
             lab.grant(nation, new)
             self.saved(f"{len(new)} techs unlocked.")
 

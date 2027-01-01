@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
-from ballistics import blast, mage_time, punch, shot_range, speed
+from ballistics import TUNE, blast, mage_time, punch, shot_range, speed, tuning
 from nations import NATIONS
 from ship_draw import line, oval, person, poly, rect, ruler
 
@@ -27,7 +27,9 @@ FILLS = {  # armour beaten, blast, body colour, band colour, filling colour, nam
 }
 IMPACT, DELAY, TIMED, NEAR = "When it hits", "Just after it hits (inside)", "In the air (timed)", "Near the target (radar in the nose)"
 FUSES = [IMPACT, DELAY, TIMED, NEAR]
-SHELL = dict(kind="Shell", name="New shell", nation="Union", cal=10.5, fill="High explosive", length=4.0, share=13, nose=65, charge=100, fuse=IMPACT, tail=False, cap=False, windcap=False, tracer=False, **MAGIC)
+BLEED, ROCKET = "Gas bleeder", "Rocket motor"
+PUSH = {"None": (1, 1, 1), BLEED: (1.12, 0.97, 1.3), ROCKET: (1.30, 0.85, 2.0)}  # range, punch and blast, cost
+SHELL = dict(kind="Shell", name="New shell", nation="Union", cal=10.5, fill="High explosive", length=4.0, share=13, nose=65, charge=100, fuse=IMPACT, tail=False, push="None", cap=False, windcap=False, tracer=False, **MAGIC)
 SHELL_PRESETS = {
     "High explosive shell": dict(SHELL),
     "Armour-piercing shell": dict(SHELL, fill="Armour-piercing", length=3.4, share=3, nose=50, fuse=DELAY, cap=True),
@@ -44,7 +46,7 @@ SHELL_TABS = {
     "Design": [("fill", "Type", list(FILLS)), ("cal", "Calibre shown here (it scales to fit any gun)", 2, 60, 0.1, "cm"), ("length", "Length, in calibres", 2, 6, 0.1, "cal"), ("share", "Filling (the rest is steel)", 1, 40, 1, "%"),
                ("nose", "Pointed nose", 0, 100, 1, "%"), ("charge", "Strength of the charge", 50, 140, 1, "%")],
     "Fuse": [("fuse", "When it goes off", FUSES)],
-    "Tech": [("cap", "Soft cap (helps it bite into armour)"), ("windcap", "Hollow streamlined tip"), ("tail", "Tapered tail (flies further)"), ("tracer", "Tracer (glows in flight)")],
+    "Tech": [("cap", "Soft cap (helps it bite into armour)"), ("windcap", "Hollow streamlined tip"), ("tail", "Tapered tail (flies further)"), ("push", "Push from the tail", list(PUSH)), ("tracer", "Tracer (glows in flight)")],
 }
 
 
@@ -62,6 +64,8 @@ def shell_fx(d):
     boom *= (d["share"] / 8 * rel) ** 0.36 * {IMPACT: 1.0, DELAY: 0.93, TIMED: 1.08, NEAR: 1.45}[d["fuse"]] * (1.2 if m else 1)
     if d["fill"].startswith("Shrapnel") and d["fuse"] not in (TIMED, NEAR):
         boom *= 0.35
+    far, less, _ = PUSH[d["push"]]
+    reach, pen, boom = reach * far, pen * less, boom * less
     return SimpleNamespace(weight=rel, speed=v, reach=reach, pen=pen, blast=boom, both=False)
 
 
@@ -98,6 +102,10 @@ def shell_calc(d):
         warn.append("It goes off on the outside of the armour. Use a delay.")
     if d["cap"] and d["fill"] not in ("Armour-piercing", "Semi armour-piercing"):
         warn.append("A soft cap does nothing for this type.")
+    if d["push"] != "None" and c < 7:
+        bad.append("There's no room for that in the tail of a shell under 7 cm.")
+    elif d["push"] == ROCKET:
+        warn.append("The rocket carries it far, but it lands less exactly and holds less filling.")
     if d["m_guns"]:
         warn.append("Imbued shells curve in flight. Each one is fired once, and its magic is gone.")
     pen = punch(c, speed(40, 1.15)) * fx.pen
@@ -106,7 +114,7 @@ def shell_calc(d):
     power = score(fx) * 42 * (1 + 0.1 * (fx.reach - 1)) * (0.45 if d["fill"].startswith(("Smoke", "Star")) else 1)
     hours = (6 + kg * 0.8) * d["m_guns"]
     return dict(ok=not bad, bad=bad, warn=warn, parts=parts, capacity=capacity, total=total, spare=capacity - total, type=FILLS[d["fill"]][5], fx=fx, kg=kg, v=v, fillkg=fill, pen=pen, far=far, blast=hurt, power=power,
-        hours=hours, years=mage_time(hours, d["mages"]), months=0, cost=0.002 + kg * 0.0011 * (1.5 if d["cap"] else 1))
+        hours=hours, years=mage_time(hours, d["mages"]), months=0, cost=(0.002 + kg * 0.0011 * (1.5 if d["cap"] else 1)) * PUSH[d["push"]][2])
 
 
 def kilos(kg):
@@ -208,7 +216,9 @@ BOMB_FILLS = {  # steel beaten, blast, how useful, body, band, name
 BODIES = {"Teardrop": (1.12, 0.42, 0.55, 0.42), "Cylinder": (0.88, 0.22, 0.0, 0.10), "Slim and pointed": (1.20, 0.45, 1.0, 0.32), "Round (old style)": (0.75, 0.50, 0.0, 0.50)}  # fall speed, nose, sharpness, tail
 FINS = {"None (tumbles)": (0.80, 2.4), "Four fins": (1.0, 1.0), "Fins with a ring": (0.97, 0.82), "Parachute": (0.12, 2.6)}  # fall speed, scatter
 BOMB_FUSES = [IMPACT, DELAY, TIMED, "Underwater, at a set depth"]
-BOMB = dict(kind="Bomb", name="New bomb", nation="Union", fill="General purpose", weight=100, share=45, body="Teardrop", slim=4.5, fins="Four fins", fuse=IMPACT, height=2500, hardnose=False, scream=False, spin=False, **MAGIC)
+FREE = "None (falls free)"
+STEER = {FREE: (1, 0), "Steered by radio": (0.22, 3), "Radar seeker": (0.16, 7), "Television camera": (0.12, 9)}  # how far it misses, cost
+BOMB = dict(kind="Bomb", name="New bomb", nation="Union", fill="General purpose", weight=100, share=45, body="Teardrop", slim=4.5, fins="Four fins", fuse=IMPACT, height=2500, hardnose=False, scream=False, spin=False, guide=FREE, boost=False, **MAGIC)
 BOMB_PRESETS = {
     "General purpose bomb": dict(BOMB),
     "Heavy bomb": dict(BOMB, weight=500, share=50, fuse=DELAY),
@@ -224,7 +234,7 @@ BOMB_PRESETS = {
 BOMB_TABS = {
     "Design": [("fill", "Type", list(BOMB_FILLS)), ("weight", "Weight", 2, 12000, 1, "kg"), ("share", "Filling (the rest is casing)", 5, 85, 1, "%"), ("body", "Shape", list(BODIES)), ("slim", "Length compared with width", 1.5, 10, 0.1, "×"), ("fins", "Tail", list(FINS))],
     "Drop": [("fuse", "When it goes off", BOMB_FUSES), ("height", "Dropped from", 20, 8000, 10, "m")],
-    "Tech": [("hardnose", "Hardened nose"), ("spin", "Spinning fins (falls straighter)"), ("scream", "Siren (screams as it falls)")],
+    "Tech": [("hardnose", "Hardened nose"), ("spin", "Spinning fins (falls straighter)"), ("scream", "Siren (screams as it falls)"), ("guide", "Guidance", list(STEER)), ("boost", "Rocket motor in the tail (hits harder)")],
 }
 
 
@@ -248,6 +258,8 @@ def bomb_calc(d):
     q = w * d["share"] / 100
     vt = 235 * (w / 100) ** 0.13 * drag * slow * (0.85 + 0.15 * min(1.4, d["slim"] / 4.5))
     hit = vt * math.sqrt(1 - math.exp(-19.62 * h / vt**2))
+    if d["boost"]:
+        hit = math.hypot(hit, 190)
     fall = vt / 9.81 * math.acosh(math.exp(min(50, 9.81 * h / vt**2)))
     m = d["m_guns"]
     hard = (1.15 if d["hardnose"] else 1) * max(0.2, 1 - 0.012 * max(0, d["share"] - 12))
@@ -257,9 +269,18 @@ def bomb_calc(d):
     if water:
         hurt *= 0.32
     crater = 0 if d["fuse"] == TIMED or water or d["fill"] in ("Smoke", "Flare", "Fire") else 1.5 * q**0.34 * (1.35 if d["fuse"] == DELAY else 1)
-    miss = max(3, h * 0.055 * scatter * (0.75 if d["spin"] else 1) * (1 if w > 40 else 1.15) * (0.5 if m else 1))
-    parts = {"Casing": w - q, "Filling": q}
+    miss = max(3, h * 0.055 * scatter * (0.75 if d["spin"] else 1) * (1 if w > 40 else 1.15) * (0.5 if m else 1) * STEER[d["guide"]][0])
+    gear = (30 + 0.03 * w) * (d["guide"] != FREE) + 0.14 * w * d["boost"]
+    parts = {"Casing": w - q - gear, "Filling": q, **({"Tech": gear} if gear else {})}
     bad, warn = [], []
+    if gear and w - q - gear < 0.12 * w:
+        bad.append("No room left for the guidance or the rocket. Make the bomb heavier, or use less filling.")
+    if d["guide"] != FREE and d["fins"] in ("None (tumbles)", "Parachute"):
+        bad.append("It can't steer without proper fins.")
+    if d["guide"] == "Steered by radio":
+        warn.append("The aircraft has to stay and steer it all the way down.")
+    elif d["guide"] == "Television camera":
+        warn.append("The camera sees nothing at night or through cloud.")
     if d["fill"] == "Armour-piercing" and d["share"] > 25:
         bad.append("The casing is too thin to go through armour. Use 25% filling or less.")
     elif d["share"] > 80:
@@ -288,7 +309,7 @@ def bomb_calc(d):
     power = min(60, 4 * q**0.4 * boom**0.5) * use + min(1, beats / 160) * 30 + max(0, 12 - miss / 15)
     hours = (10 + w * 0.5) * m
     return dict(ok=not bad, bad=bad, warn=warn, parts=parts, capacity=w, total=w, spare=0, type=kind, long=long, wide=wide, fall=fall, hit=hit, pen=beats, blast=hurt, crater=crater, miss=miss, power=power * (3 ** (1 / 3) if m else 1),
-        hours=hours, years=mage_time(hours, d["mages"]), months=0, cost=0.004 + w * 0.0009 * (1.6 if d["hardnose"] else 1), fillkg=q)
+        hours=hours, years=mage_time(hours, d["mages"]), months=0, cost=0.004 + w * 0.0009 * (1.6 if d["hardnose"] else 1) + STEER[d["guide"]][1] * (0.6 + w / 2500) + 0.002 * w * d["boost"], fillkg=q)
 
 
 def bomb_stats(d, r, money, imbue):
@@ -380,7 +401,11 @@ def bomb_views(d, r):
 MOTORS = {  # range, extra weight, wake, note
     "Compressed air": (0.42, 1.0, "Bubbles"), "Heated air and steam": (1.0, 1.0, "Bubbles"), "Electric (no bubbles)": (0.36, 1.15, "None"), "Pure oxygen (experimental)": (2.3, 1.1, "Very faint"),
 }
-TORP = dict(kind="Torpedo", name="New torpedo", nation="Union", dia=53, length=7.2, motor="Heated air and steam", speed=40, warhead=280, depth=4, fuse="When it hits", pattern="Straight", airdrop=False, gyro=True, listen=False, cutter=False, **MAGIC)
+EARS = {"Listens for propellers": (1.0, 0), "Pings (active sonar)": (1.10, 3), "Follows the wake": (1.16, 2)}  # chance to hit, cost
+BOTH = ["Backup (if the first finds nothing)", "Double check (ignores decoys)"]
+LOST = ["Blows itself up", "Searches again"]
+TORP_AUX = {"None": (1, 0, 0), "Noise maker (fools enemy ears)": (1.04, 20, 0.8), "Hardened casing (survives near misses)": (1.05, 60, 0.6), "Rubber coat (harder to hear)": (1.06, 25, 1.0)}  # chance, kg, cost
+TORP = dict(kind="Torpedo", name="New torpedo", nation="Union", dia=53, length=7.2, motor="Heated air and steam", speed=40, warhead=280, depth=4, fuse="When it hits", pattern="Straight", airdrop=False, gyro=True, listen=False, cutter=False, seek="Listens for propellers", seek2="None", both=BOTH[0], lost=LOST[0], aux="None", swift=0, agile=0, **MAGIC)
 TORP_FUSES = ["When it hits", "Magnetic (under the keel)"]
 PATTERNS = ["Straight", "Zigzag", "Circles (for convoys)"]
 TORP_PRESETS = {
@@ -396,7 +421,8 @@ TORP_PRESETS = {
 TORP_TABS = {
     "Design": [("dia", "Width", 25, 90, 1, "cm"), ("length", "Length", 2, 12, 0.1, "m"), ("motor", "Engine", list(MOTORS)), ("speed", "Speed", 15, 70, 1, "knots"), ("warhead", "Warhead", 20, 1500, 5, "kg")],
     "Aiming": [("fuse", "When it goes off", TORP_FUSES), ("depth", "Depth it runs at", 1, 15, 0.5, "m"), ("pattern", "Path", PATTERNS)],
-    "Tech": [("gyro", "Gyroscope (can turn after launch)"), ("airdrop", "Strengthened to drop from aircraft"), ("cutter", "Net cutter on the nose"), ("listen", "Listens for propellers (steers itself)")],
+    "Tech": [("gyro", "Gyroscope (can turn after launch)"), ("airdrop", "Strengthened to drop from aircraft"), ("cutter", "Net cutter on the nose"), ("listen", "Steers itself to the target")],
+    "Seeker": [("seek", "First seeker", list(EARS)), ("seek2", "Second seeker", ["None", *EARS]), ("both", "The second one is for", BOTH), ("lost", "If it loses the target", LOST), ("aux", "Extra part", list(TORP_AUX)), *TUNE],
 }
 
 
@@ -407,16 +433,22 @@ def torp_calc(d):
     far, heavy, wake = MOTORS[d["motor"]]
     shell = kg * (0.40 + 0.06 * d["airdrop"])
     motor = kg * 0.118 * (v / 44) ** 3 * heavy / (2 if d["m_engine"] else 1)
-    extra = 12 * d["gyro"] + 14 * d["cutter"] + 40 * d["listen"] + 8 * (d["pattern"] != "Straight") + 10 * d["fuse"].startswith("Magnetic")
+    quick, longer, turns = tuning(d)
+    also = d["listen"] and d["seek2"] not in ("None", d["seek"])
+    better, more, dear = TORP_AUX[d["aux"]]
+    extra = more + 40 * also + 12 * d["gyro"] + 14 * d["cutter"] + 40 * d["listen"] + 8 * (d["pattern"] != "Straight") + 10 * d["fuse"].startswith("Magnetic")
     fuel = kg - shell - motor - d["warhead"] - extra
     parts = {"Casing": shell, "Engine": motor, "Warhead": d["warhead"], "Extras": extra, "Fuel": max(0, fuel)}
     total = sum(parts.values())
-    reach = max(0, fuel) * 0.0141 * far * (0.533 / D) ** 2 * (44 / v) ** 2 / (0.45 + 0.55 * L / 7.2)
+    reach = max(0, fuel) * 0.0141 * far * (0.533 / D) ** 2 * (44 / v) ** 2 / (0.45 + 0.55 * L / 7.2) * longer
+    v *= quick
     m = d["m_guns"]
     hole = 0.42 * d["warhead"] ** 0.5 * (1.25 if d["fuse"].startswith("Magnetic") else 1) * (1.4 if m else 1)
     sinks = 32 * d["warhead"] ** 1.0 * (1.35 if d["fuse"].startswith("Magnetic") else 1) * (1.6 if m else 1)
     seen = {"Bubbles": 0.0, "Very faint": 0.7, "None": 1.0}[wake]
-    chance = 0.75 * (v / (v + 18)) * (1 + 0.12 * seen + 0.05 * d["gyro"] + 0.10 * (d["pattern"] != "Straight") + 0.35 * d["listen"] + 0.4 * m)
+    chance = 0.75 * (v / (v + 18)) * (1 + 0.12 * seen + 0.05 * d["gyro"] + 0.10 * (d["pattern"] != "Straight") + 0.35 * d["listen"] + 0.4 * m) * turns * better
+    if d["listen"]:
+        chance *= EARS[d["seek"]][0] * ((1.10 if d["both"] == BOTH[1] else 1.06) if also else 1) * (1.04 if d["lost"] == LOST[1] else 1)
     slim = L / D
     bad, warn = [], []
     if fuel <= 0:
@@ -435,6 +467,10 @@ def torp_calc(d):
         warn.append("Running this deep, it passes under most ships.")
     elif d["depth"] < 2:
         warn.append("Running this shallow, waves can throw it off course.")
+    if d["listen"] and d["lost"] == LOST[1]:
+        warn.append("When it searches again, it may find one of your own ships.")
+    if also and D < 0.45:
+        bad.append("Two seekers don't fit in a torpedo under 45 cm wide.")
     if d["motor"].startswith("Pure"):
         warn.append("Pure oxygen gives a huge range, but one spark on board could sink your own ship.")
     kind = "Aircraft torpedo" if d["airdrop"] else "Heavy torpedo" if D >= 0.58 else "Light torpedo" if D < 0.48 else "Torpedo"
@@ -442,12 +478,12 @@ def torp_calc(d):
     power = (min(1, d["warhead"] / 500) * 40 + min(1, reach / 20) * 20 + chance * 40) * 3**n
     hours = (60 + kg * 0.4) * m + motor * 4 * d["m_engine"]
     return dict(ok=not bad, bad=bad, warn=warn, parts=parts, capacity=max(kg, 1), total=total, spare=0 if fuel >= 0 else fuel, type=kind, kg=kg, reach=reach, hole=hole, sinks=sinks, wake=wake, chance=min(0.97, chance), power=power,
-        hours=hours, years=mage_time(hours, d["mages"]), months=0, cost=kg * 0.0045 * heavy * (2.5 if d["motor"].startswith("Pure") else 1) + 0.4 * d["gyro"] + 2 * d["listen"])
+        hours=hours, years=mage_time(hours, d["mages"]), months=0, cost=kg * 0.0045 * heavy * (2.5 if d["motor"].startswith("Pure") else 1) + 0.4 * d["gyro"] + 2 * d["listen"] + dear + d["listen"] * EARS[d["seek"]][1] + also * (2 + EARS.get(d["seek2"], (1, 0))[1]), kn=v)
 
 
 def torp_stats(d, r, money, imbue):
-    return [("Weight", kilos(r["kg"])), ("Warhead", kilos(d["warhead"])), ("Speed", f"{d['speed']} knots"), ("Range", f"{r['reach']:.1f} km"), ("Hole it makes", f"{r['hole']:.0f} m across"), ("One hit sinks ships up to", f"{round(r['sinks'], -2):,.0f} t"), ("Trail in the water", r["wake"]),
-            ("Time to run 2 km", f"{2000 / (d['speed'] * 0.5144):.0f} seconds" if r["reach"] >= 2 else "Can't reach"), ("Hits a moving ship", f"{r['chance'] * 100:.0f}% of the time"), ("Cost", f"{r['cost']:,.1f}k each"), ("Imbuing time", imbue(r)), ("Combat rating", f"{r['power']:.0f}")]
+    return [("Weight", kilos(r["kg"])), ("Warhead", kilos(d["warhead"])), ("Speed", f"{r['kn']:.0f} knots"), ("Range", f"{r['reach']:.1f} km"), ("Hole it makes", f"{r['hole']:.0f} m across"), ("One hit sinks ships up to", f"{round(r['sinks'], -2):,.0f} t"), ("Trail in the water", r["wake"]),
+            ("Time to run 2 km", f"{2000 / (r['kn'] * 0.5144):.0f} seconds" if r["reach"] >= 2 else "Can't reach"), ("Hits a moving ship", f"{r['chance'] * 100:.0f}% of the time"), ("Cost", f"{r['cost']:,.1f}k each"), ("Imbuing time", imbue(r)), ("Combat rating", f"{r['power']:.0f}")]
 
 
 def torp_card(d, r):
@@ -497,7 +533,7 @@ def torp_views(d, r):
 
 
 # --- the list that vehicles load from ----------------------------------------------------------------------------
-KEYS = {"shell": "Shell", "shell2": "Shell", "secshell": "Shell", "bomb": "Bomb", "torp": "Torpedo", "airbomb": "Bomb", "airbomb2": "Bomb", "airtorp": "Torpedo", "plane1": "Aircraft", "plane2": "Aircraft", "plane3": "Aircraft"}
+KEYS = {"shell": "Shell", "shell2": "Shell", "secshell": "Shell", "bomb": "Bomb", "torp": "Torpedo", "airbomb": "Bomb", "airbomb2": "Bomb", "airtorp": "Torpedo", **{f"plane{i}": "Aircraft" for i in range(1, 9)}}  # eight air wings at most
 BUILDERS = {"Shell": (SHELL, SHELL_PRESETS, SHELL_TABS), "Bomb": (BOMB, BOMB_PRESETS, BOMB_TABS), "Torpedo": (TORP, TORP_PRESETS, TORP_TABS)}
 LIBRARY = {k: {n: dict(p, name=n) for n, p in v[1].items()} for k, v in BUILDERS.items()}
 MENUS = {}  # kind: (name of the standard one, the choices in its menu), for the parts that vehicles are built from
@@ -689,7 +725,7 @@ def bomb_load(d, kg):
     r = bomb_calc(b)
     n = int(kg // b["weight"])
     _, boom, use, *_ = BOMB_FILLS[b["fill"]]
-    worth = use * (b["share"] / 45) ** 0.25 * (1 + 0.25 * min(1, r["pen"] / 120)) * (1.25 if b["m_guns"] else 1) * (0.9 + 0.1 * min(2, r["blast"] / 35))
+    worth = use * (b["share"] / 45) ** 0.25 * (1 + 0.25 * min(1, r["pen"] / 120)) * (1.25 if b["m_guns"] else 1) * (0.9 + 0.1 * min(2, r["blast"] / 35)) * (1 if b["guide"] == FREE else 1.3)
     text = f"{n} × {b['name']}, {n * b['weight']:,} kg in all." if n else f"No bombs carried yet. Each weighs {b['weight']:,} kg."
     return SimpleNamespace(design=b, n=n, kg=n * b["weight"], use=worth, name=b["name"], ok=r["ok"], one=b["weight"], note=text)
 
@@ -712,7 +748,7 @@ def torpedo(d, air=False):
     r = torp_calc(t)
     base = 180 if air else 280
     use = (t["warhead"] / base) ** 0.45 * max(0.1, r["reach"] / 7) ** 0.12 * (r["chance"] / 0.54) ** 0.6 * (1.3 if t["m_guns"] else 1)
-    return SimpleNamespace(design=t, kg=r["kg"], dia=t["dia"], long=t["length"], use=use, name=t["name"], ok=r["ok"], air=t["airdrop"], note=f"{t['name']}: {t['speed']} knots, {r['reach']:.1f} km, {t['warhead']} kg warhead, {r['kg']:,.0f} kg each.")
+    return SimpleNamespace(design=t, kg=r["kg"], dia=t["dia"], long=t["length"], use=use, name=t["name"], ok=r["ok"], air=t["airdrop"], note=f"{t['name']}: {r['kn']:.0f} knots, {r['reach']:.1f} km, {t['warhead']} kg warhead, {r['kg']:,.0f} kg each.")
 
 
 def torp_faults(t, bad):

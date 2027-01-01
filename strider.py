@@ -4,7 +4,7 @@ import math
 import munitions as ammo
 import parts as kit
 from aircraft import person, roundel
-from ballistics import blast, punch, shot_range, speed
+from ballistics import beaten, blast, punch, shot_range, speed
 from nations import NATIONS, flag
 from ship_draw import line, oval, poly, rect
 from ship_model import mage_time
@@ -144,9 +144,9 @@ def calc(d):
     boost = 1.6 if d["m_guns"] else 1
     bore, throw = boost * tube.pen, tube.reach
     if n_gun:
-        shots[GUN] = (shot_range(cal, v0[GUN], angle) * fx.reach * throw, punch(cal, v0[GUN]) * bore * fx.pen)
+        shots[GUN] = (shot_range(cal, v0[GUN], angle) * fx.reach * throw, beaten(punch(cal, v0[GUN]) * bore * fx.pen))
     if n_how:
-        shots[HOW] = (shot_range(cal, v0[HOW], 45) * fx.reach * throw, punch(cal, v0[HOW]) * 0.8 * bore * fx.pen)
+        shots[HOW] = (shot_range(cal, v0[HOW], 45) * fx.reach * throw, beaten(punch(cal, v0[HOW]) * 0.8 * bore * fx.pen))
     if n_rapid:
         shots[RAPID] = (shot_range(rcal, speed(50, 1.05), 15), punch(rcal, speed(50, 1.05)) * boost)
     if count(TURRET, tops):

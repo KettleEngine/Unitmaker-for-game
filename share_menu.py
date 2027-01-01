@@ -1,8 +1,9 @@
 """The Share window: a picture card for Discord, a code to paste, and a way to load a friend's."""
 import re
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, ttk
 
+import pane
 import share
 from chooser import show_sent
 from kinds import calculate
@@ -10,7 +11,7 @@ from kinds import calculate
 PANEL, SOFT, GOOD = "#F8F4E9", "#5A5344", "#3E6B2F"
 
 
-class ShareMenu(tk.Toplevel):
+class ShareMenu(pane.Pane):
     def __init__(self, app):
         super().__init__(app)
         self.app, self.d = app, dict(app.d)
@@ -60,12 +61,12 @@ class ShareMenu(tk.Toplevel):
                     f.write(self.png)
                 self.said.config(text="Saved.")
             except OSError as e:
-                messagebox.showerror("Can't save the card", str(e), parent=self)
+                pane.showerror("Can't save the card", str(e), parent=self)
 
     def copy_code(self):
         text = share.code(self.d)
         if len(text) > share.MOST:
-            messagebox.showinfo("Too long", "This design carries too many designs of its own to fit in one Discord message. Send the card instead.", parent=self)
+            pane.showinfo("Too long", "This design carries too many designs of its own to fit in one Discord message. Send the card instead.", parent=self)
             return
         self.clipboard_clear()
         self.clipboard_append(f"**{self.d['name']}** ({self.d['kind']}, {self.d['nation']})\n```\n{text}\n```")

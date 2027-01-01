@@ -351,6 +351,10 @@ def prices(d, r, base):
         if hasattr(g, "name") and n:
             usual = comp.gun_work(g.cal) * (g.barrel / 35) ** 0.35 if key == "gun" else comp.gun_work(g.cal)
             out.append((f"{n} × {g.name}" if n > 1 else g.name, g.work * n, min(SHARE[GUN] * base * (1 if key == "gun" else 0.4), usual * n)))
+    if k in FORTS:  # the sheet's forts are cheap for the guns in them, so a part like the standard one still costs the same
+        full = [usual_engine(d, fit.mill.hp) * fit.n] if fit.mill else []
+        full += [comp.gun_work(g.cal) * n * (g.barrel / 35 if g is fit.gun else 1) ** 0.35 for g, n in ((fit.gun, guns_of(d, r)), (fit.side, d.get("sec", 0))) if hasattr(g, "name") and n]
+        out = [(name, new * min(1, old / usual), old) for (name, new, old), usual in zip(out, full)]
     if hasattr(fit.plate, "name"):
         tonnes = max(0.0, r.get("steel", r["parts"].get("Armour", 0))) / fit.plate.weight
         plain = min(SHARE[PLATE] * base, comp.WORK_TONNE * tonnes)

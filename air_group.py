@@ -8,19 +8,20 @@ import munitions as ammo
 from ship_draw import line, oval, poly, rect
 
 STD = ammo.STD_PLANE
-COLOURS = ["#C9B06A", "#7F96A8", "#B06A4B"]
+COLOURS = ["#C9B06A", "#7F96A8", "#B06A4B", "#6E9A62", "#9A7BAF", "#4F9C9C", "#D08FA0", "#8A8A7A"]
+MOST = len(COLOURS)  # air wings on one ship
+SLOTS, WINGS = range(1, MOST + 1), "Air wings"
 HANGARS = {"Open sides (roomy, lets fumes out)": (0.82, -0.010), "Closed": (0.74, 0.0), "Armoured box (small but tough)": (0.66, 0.035)}  # share of the width you can use, extra tonnes per square metre of hull
 OPEN, CLOSED, BOX = HANGARS
 PLACES = ["In the middle of the deck", "On the edge of the deck"]
 TANKS = {"Ordinary tanks": 1.05, "Tanks with water around them": 1.35, "Armoured tanks": 1.6}  # weight with the fuel in
 ARMING = ["Up on the flight deck", "Down in the hangar (faster, riskier)"]
-DEFAULT = dict(plane1=STD, n1=0, plane2=STD, n2=0, plane3=STD, n3=0, spares=0,
+DEFAULT = dict({f"plane{i}": STD for i in SLOTS}, **{f"n{i}": 0 for i in SLOTS}, spares=0,
     hangtype=CLOSED, hangars=1, hangh=5.2, hangarm=0, lifts=2, liftsize=14, liftplace=PLACES[0], curtains=True, workshop=True,
     deckpark=20, wires=6, barrier=True, cats=0,
     airbomb=ammo.STD_BOMB, nbomb=0, airbomb2=ammo.NONE, nbomb2=0, airtorp=ammo.STD_TORP, ntorp=0, mgammo=0, avgas=0, avstore=list(TANKS)[1], amag=0, weaplifts=2, arming=ARMING[0])
 TABS = {  # shown when you press the Aircraft button on a ship
-    "Planes": [("plane1", "First squadron", ammo.PLANES), ("n1", "How many", 0, 60, 1, ""), ("plane2", "Second squadron", ammo.PLANES), ("n2", "How many", 0, 60, 1, ""), ("plane3", "Third squadron", ammo.PLANES), ("n3", "How many", 0, 60, 1, ""),
-               ("spares", "Spare planes, kept in pieces", 0, 30, 1, "")],
+    WINGS: [row for i in SLOTS for row in ((f"plane{i}", f"Aircraft in air wing {i}", ammo.PLANES), (f"n{i}", "How many", 0, 60, 1, ""))] + [("spares", "Spare planes, kept in pieces", 0, 30, 1, "")],
     "Hangar": [("hangtype", "Hangar", list(HANGARS)), ("hangars", "Hangar decks", 1, 3, 1, ""), ("hangh", "Height of each hangar", 3.5, 9, 0.1, "m"), ("hangarm", "Hangar armour", 0, 120, 5, "mm"), ("lifts", "Aircraft lifts", 1, 4, 1, ""), ("liftsize", "Lift size", 6, 26, 0.5, "m"),
                ("liftplace", "Where the lifts are", PLACES), ("curtains", "Fire curtains and sprinklers"), ("workshop", "Repair workshop")],
     "Flight deck": [("flightdeck", "Flight deck (makes her a carrier)"), ("deckpark", "Share of the deck used for parking", 0, 60, 1, "%"), ("wires", "Wires that catch landing planes", 0, 16, 1, ""), ("barrier", "Crash barrier (protects parked planes)"), ("cats", "Launch catapults", 0, 4, 1, ""), ("catapult", "Steam catapult and angled deck (for jets)")],
@@ -44,7 +45,7 @@ def update(raw):
 def squads(d):
     """What's known about each squadron that has any planes."""
     out = []
-    for i in (1, 2, 3):
+    for i in SLOTS:
         n, name = d[f"n{i}"], d[f"plane{i}"]
         if not n:
             continue
@@ -114,6 +115,100 @@ def room_for(d, s):
     """How many of one kind of plane the ship could hold if she carried nothing else."""
     one = SimpleNamespace(**dict(s.__dict__, n=999))
     return 999 - pack(d, [one])[1]
+
+
+def used(d):
+    """The numbers of the air wings that have planes."""
+    return [i for i in SLOTS if d[f"n{i}"]]
+
+
+def spare_room(d):
+    """About how many more planes would fit, if every wing grew alike."""
+    return sum(fitted(d, lambda e: True).values()) - sum(d[f"n{i}"] for i in used(d))
+
+
+def choices(d, D, slot):
+    """Every aircraft, with why it couldn't fly from this ship, or nothing if it could."""
+    out, clear = [], {f"n{i}": 0 for i in SLOTS}
+    for name in ammo.PLANES:
+        a = calc(dict(d, **{**clear, f"n{slot}": 1, f"plane{slot}": name, "airbomb": ammo.STD_BOMB, "airbomb2": ammo.NONE, "nbomb": 0, "nbomb2": 0, "ntorp": 0, "avgas": 0, "mgammo": 0}), D)
+        s, why = a.squads[0], ""
+        if d["flightdeck"]:
+            mine = [b for b in a.bad if s.name in b or b.startswith(("With no wires", "No room for"))]
+            why = mine[0].split(". ")[0].rstrip(".") + "." if mine else ""
+            why = why.replace(f"The {s.name} ", "It ").replace(f"the {s.name} ", "it ").replace(f"The plane “{s.name}” ", "It ")
+            if why.startswith("No room"):
+                why = "It's too big for this ship."
+        elif not s.ok:
+            why = "It doesn't work yet."
+        elif not s.floats and s.design:
+            why = "It has no floats, so it can't land again."
+        out.append((s, why))
+    return out
+
+
+NEXT = ["Carrier fighter", "Carrier torpedo plane", "Dive bomber", "Carrier monoplane fighter", "Carrier jet fighter"]
+
+
+def another(d, own=()):
+    """The settings that add an air wing, with a kind of plane she doesn't have yet. own: your aircraft to pick from first."""
+    i = next(i for i in SLOTS if not d[f"n{i}"])
+    have = {d[f"plane{j}"] for j in used(d)}
+    new = next((n for n in own if n not in have), own[0]) if own else next((n for n in NEXT if n not in have), NEXT[0]) if d["flightdeck"] else "Torpedo seaplane"
+    return {f"plane{i}": new, f"n{i}": 6 if d["flightdeck"] else 1}
+
+
+def fitted(d, good, grow=True):
+    """The numbers that fill the hangars and deck, or that cut the wings down until they fit, keeping their shares. good says if a design is still sound."""
+    slots = used(d)
+    now = {i: d[f"n{i}"] for i in slots}
+    whole = sum(now.values())
+
+    def split(total):
+        want = {i: total * n / whole for i, n in now.items()}
+        out = {i: max(1, int(w)) for i, w in want.items()}
+        for i in sorted(slots, key=lambda i: int(want[i]) - want[i])[:max(0, total - sum(out.values()))]:
+            out[i] += 1
+        return {f"n{i}": min(60, n) for i, n in out.items()}
+
+    def fits(total):
+        e = {**d, **split(total)}
+        return pack(e, squads(e))[1] == 0 and good(e)
+
+    lo, hi = (whole, 60 * len(slots)) if grow else (len(slots), whole)
+    if not grow and not fits(lo):
+        return split(whole)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        lo, hi = (mid, hi) if fits(mid) else (lo, mid - 1)
+    return split(lo)
+
+
+def stores(d, good):
+    """Bombs, torpedoes, bullets and fuel for about five full strikes, or as much as she can hold."""
+    group = squads(d)
+    fish = sum(s.n for s in group if s.torp and s.design)
+    loads = [s for s in group if s.bombs and not (s.torp and s.design)]
+    new = {"airbomb": d["airbomb"]}
+    most = max((s.bombs for s in loads), default=0)
+    weigh = lambda name: ammo.bomb_load({"bomb": name}, 1e9)
+    if loads and not (weigh(new["airbomb"]).ok and weigh(new["airbomb"]).one <= most):  # too heavy for them, so take the biggest plain one they can lift
+        plain = [n for n in ammo.BOMBS if weigh(n).ok and weigh(n).one <= most and ammo.LIBRARY["Bomb"].get(n, {}).get("fill", ammo.BOMB_FILLS[0]) == ammo.BOMB_FILLS[0]]
+        new["airbomb"] = max(plain, key=lambda n: weigh(n).one, default=new["airbomb"])
+    one = weigh(new["airbomb"]).one
+    need = {"nbomb": 5 * sum(s.n * max(1, s.bombs // one) for s in loads), "ntorp": 4 * fish, "mgammo": 12 * sum(s.n * s.guns for s in group) * 8 / 1000, "avgas": 12 * sum(s.n * s.fuel for s in group) / 1000}
+    step = {row[0]: row[2:5] for rows in TABS.values() for row in rows if row[0] in need}
+    share = 1.0
+    while True:
+        out = {**new, **{k: ammo.tidy(math.ceil(v * share / step[k][2]) * step[k][2], *step[k]) for k, v in need.items()}}
+        if share < 0.1 or good({**d, **out}):
+            return out
+        share *= 0.85
+
+
+def listed(d):
+    """The air wings in words."""
+    return ", ".join(f"{d[f'n{i}']} × {d[f'plane{i}']}" for i in SLOTS if d.get(f"n{i}"))
 
 
 def calc(d, D):
@@ -254,14 +349,14 @@ def calc(d, D):
     if deck:
         first = group[0] if group else None
         more = f" There's room for {room_for(d, first)} if every one was a {first.name if first.design else 'standard plane'}." if first else ""
-        out.hints = {"Planes": f"{n} planes: {out.below} below and {out.parked} on deck.{more}" if n else "No planes yet. Pick a design and how many.",
+        out.hints = {WINGS: f"{n} planes: {out.below} below and {out.parked} on deck.{more}" if n else "No planes yet. Pick a design and how many.",
                      "Hangar": "Planes need folding wings (in their Tech tab) to pack in tightly, and lifts big enough to carry them up.",
                      "Flight deck": "Parked planes are ready sooner, but they leave less room to take off.",
                      "Bombs": f"{bomb_t:,.0f} t of bombs and {torp_t:,.0f} t of torpedoes" + (f", enough for {out.strikes:.1f} full strikes." if out.strikes is not None and n else ".") + " Planes here carry what's in the ship's store, up to the weight in their own design.",
                      "Fuel and stores": f"Enough fuel to send every plane up {out.sorties:.0f} times." if n else "No planes to fuel."}
     else:
         out.hints = {k: "She has no flight deck, so this does nothing yet. Tick one in the Flight deck tab." for k in ("Hangar", "Bombs", "Fuel and stores")}
-        out.hints["Planes"] = "Without a flight deck, she launches seaplanes from a small catapult and lifts them back with a crane."
+        out.hints[WINGS] = "Without a flight deck, she launches seaplanes from a small catapult and lifts them back with a crane."
         out.hints["Flight deck"] = "Tick the flight deck to turn her into a carrier. The rest needs one."
     return out
 
@@ -276,7 +371,7 @@ def stats(d, r, money):
     times = lambda v: "None" if not v else "Under 1" if v < 1 else f"{v:.0f}" if v < 100 else "100+"
     return [("Planes", f"{a.n}" + (f" + {d['spares']} spare" if d["spares"] else "")), ("In the hangar, on deck", f"{a.below}, {a.parked}" if deck else "No hangar"), ("Planes in one strike", f"{a.strike}" if deck else f"{min(a.n, 2)}"), ("Weight of planes", f"{a.planes:,.0f} t"),
             ("Launching a strike", minutes(a.launch) if deck else "Slow"), ("Landing it again", minutes(a.land) if deck else "By crane"), ("Refuel and rearm", minutes(a.rearm) if deck else "Slow"), ("Bombs and torpedoes", f"{a.bomb_t + a.torp_t:,.0f} t"),
-            ("Full strikes, bombs", times(a.strikes) if deck else "Not tracked"), ("Full strikes, fuel", times(a.sorties) if deck else "Not tracked"), ("Work to build the planes", industry.work_text(sum(s.n * s.work for s in a.squads))), ("Air group rating", f"{a.power:.0f}")]
+            ("Full strikes, bombs", times(a.strikes) if deck else "Not tracked"), ("Full strikes, fuel", times(a.sorties) if deck else "Not tracked"), ("Worker-weeks for planes", f"{sum(s.n * s.work for s in a.squads):,.0f}"), ("Air group rating", f"{a.power:.0f}")]
 
 
 def card(d, r):

@@ -1,10 +1,11 @@
 """The Industry window: a nation's workers, what they're making and what it owns."""
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import ttk
 
 import economy as eco
 import forces
 import industry
+import pane
 import refit
 import research as lab
 from chooser import pick, table
@@ -35,7 +36,7 @@ def short(v):
     return f"{v / 1e6:,.2f}m" if v >= 1e6 else f"{v:,.0f}" if v >= 100 else industry.few(v) if v else "0"
 
 
-class BudgetMenu(tk.Toplevel):
+class BudgetMenu(pane.Pane):
     def __init__(self, app):
         super().__init__(app)
         self.app = app
@@ -202,7 +203,7 @@ class BudgetMenu(tk.Toplevel):
 
     def ask(self, title, text, most, first=1):
         """Asks for a whole number. None if they change their mind."""
-        w = tk.Toplevel(self)
+        w = pane.Pane(self)
         w.title(title)
         w.configure(bg=PANEL, padx=16, pady=14)
         w.transient(self)
@@ -246,7 +247,7 @@ class BudgetMenu(tk.Toplevel):
     def ask_order(self, title, name, work, magic, first=1, enchant=None):
         """How many, how many workers, and whether to keep going. enchant is a function giving (work, magic) with and without it, if that's a choice.
         Returns {n, keep, hands, fine}, or None if they change their mind."""
-        w = tk.Toplevel(self)
+        w = pane.Pane(self)
         w.title(title)
         w.configure(bg=PANEL, padx=16, pady=14)
         w.transient(self)
@@ -344,8 +345,8 @@ class BudgetMenu(tk.Toplevel):
         d = dict(d, nation=nation)
         r = calculate(d)
         if not r["ok"]:
-            return messagebox.showerror("Can't build that", f"{d['name']} doesn't work yet: {r['bad'][0]}", parent=self)
-        if r["missing"] and not messagebox.askyesno("Not researched", f"{nation} hasn't researched {', '.join(r['missing'][:3])}{' and more' if len(r['missing']) > 3 else ''} yet. Build it anyway?", parent=self):
+            return pane.showerror("Can't build that", f"{d['name']} doesn't work yet: {r['bad'][0]}", parent=self)
+        if r["missing"] and not pane.askyesno("Not researched", f"{nation} hasn't researched {', '.join(r['missing'][:3])}{' and more' if len(r['missing']) > 3 else ''} yet. Build it anyway?", parent=self):
             return
         o = self.ask_order("Order", d["name"], *eco.quote(d))
         if o and self.winfo_exists():
@@ -402,7 +403,7 @@ class BudgetMenu(tk.Toplevel):
             return self.say("Pick something in the list first.", BAD)
         j = eco.of(nation)["queue"][i]
         lost = j["done"] - j["made"] * j["work"]
-        if lost >= 1 and not messagebox.askyesno("Stop it?", f"Stop work on {j['name']}? {nation} keeps the {j['made']:,} already finished. The {price(lost)} put into the next one is lost.", parent=self):
+        if lost >= 1 and not pane.askyesno("Stop it?", f"Stop work on {j['name']}? {nation} keeps the {j['made']:,} already finished. The {price(lost)} put into the next one is lost.", parent=self):
             return
         eco.cancel(nation, i)
         self.say(f"Stopped {j['name']}.")
@@ -434,8 +435,8 @@ class BudgetMenu(tk.Toplevel):
         work, magic, no = refit.price(o["design"], d)
         r = calculate(d)
         if no or not r["ok"]:
-            return messagebox.showinfo("Can't refit that", no or f"{d['name']} doesn't work yet: {r['bad'][0]}", parent=self)
-        if r["missing"] and not messagebox.askyesno("Not researched", f"{nation} hasn't researched {', '.join(r['missing'][:3])}{' and more' if len(r['missing']) > 3 else ''} yet. Do it anyway?", parent=self):
+            return pane.showinfo("Can't refit that", no or f"{d['name']} doesn't work yet: {r['bad'][0]}", parent=self)
+        if r["missing"] and not pane.askyesno("Not researched", f"{nation} hasn't researched {', '.join(r['missing'][:3])}{' and more' if len(r['missing']) > 3 else ''} yet. Do it anyway?", parent=self):
             return
         cost, new = work + magic, r["cost"]
         text = lambda n: f"Turning {o['design']['name']} into {d['name']} takes {price(cost)}" + (f" each, {price(cost * n)} together" if n > 1 else "") + f", against {price(new)} for a new one. {'They are' if n > 1 else 'It is'} away from the fighting until it's done."

@@ -72,3 +72,44 @@ def save(name, tab, rows, d):
 
 def forget(path):
     path.unlink()
+
+
+# the air wings each nation puts on its new carriers ------------------------------------------------------------------
+def air_file():
+    try:
+        raw = json.loads((FOLDER / "usual air wings.json").read_text(encoding="utf-8"))
+        return raw if isinstance(raw, dict) else {}
+    except (OSError, ValueError, RecursionError):
+        return {}
+
+
+def keep_air(**new):
+    FOLDER.mkdir(exist_ok=True)
+    (FOLDER / "usual air wings.json").write_text(json.dumps({**air_file(), "kind": "Air wings", **new}, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def usuals():
+    have = air_file().get("nations")
+    return {n: v for n, v in have.items() if isinstance(v, dict)} if isinstance(have, dict) else {}
+
+
+def usual(nation, rows):
+    return clean(usuals().get(nation, {}), rows)
+
+
+def set_usual(nation, values):
+    """Remembers them, or forgets them if there are none."""
+    have = usuals()
+    have.pop(nation, None)
+    if values:
+        have[nation] = values
+    keep_air(nations=have)
+
+
+def builtin():
+    """Should the picture menu show the aircraft that come with the program?"""
+    return air_file().get("builtin") is not False
+
+
+def set_builtin(on):
+    keep_air(builtin=bool(on))

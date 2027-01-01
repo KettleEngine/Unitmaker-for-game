@@ -4,7 +4,7 @@ import math
 import munitions as ammo
 
 from aircraft import person
-from ballistics import aim, blast, punch, shot_range, speed
+from ballistics import aim, beaten, blast, punch, shot_range, speed
 from nations import NATIONS
 from ship_draw import line, oval, poly, rect
 from ship_model import mage_time
@@ -61,7 +61,7 @@ def calc(d):
     reach = shot_range(c, v, d["elev"]) * boost * fx.reach
     high = d["elev"] > 60
     ceiling = v * v / 19.62 * math.sin(math.radians(d["elev"])) ** 2 * 0.55 * boost if high and not mortar and v > 420 else 0
-    pen = punch(c, v) * fx.pen * boost**2 * (0.6 if mortar else 1)
+    pen = beaten(punch(c, v) * fx.pen * boost**2 * (0.6 if mortar else 1))
     hurt = blast(0.0159 * c**3) * fx.blast * boost
     rate = min(30, (20 if mortar else 15) * (7.7 / c) ** 1.15) * (1 if d["recoil"] or mortar else 0.35)
     rate *= min(1, d["crew"] / (2.5 + shell / 11)) ** 0.7

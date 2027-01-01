@@ -1,9 +1,10 @@
 """The Forces window: put designs together into fleets, armies and air forces."""
 import re
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, ttk
 
 import forces
+import pane
 from chooser import pick, saved, show_sent, table
 from common import facts, price, read_design
 from kinds import NATIONS, calculate
@@ -11,7 +12,7 @@ from kinds import NATIONS, calculate
 PANEL, INK, SOFT, GOOD, WARN, BAD, CELL = "#F8F4E9", "#1B1B1B", "#5A5344", "#3E6B2F", "#8A5A00", "#A32D2D", "#ECE4D0"
 
 
-class ForcesMenu(tk.Toplevel):
+class ForcesMenu(pane.Pane):
     def __init__(self, app, bring=None):
         super().__init__(app)
         self.app = app
@@ -125,13 +126,13 @@ class ForcesMenu(tk.Toplevel):
 
     def delete(self):
         path, f = self.all[self.i]
-        if f["units"] and not messagebox.askyesno("Delete it?", f"Delete {f['name']}? The designs in it stay in your designs folder.", parent=self):
+        if f["units"] and not pane.askyesno("Delete it?", f"Delete {f['name']}? The designs in it stay in your designs folder.", parent=self):
             return
         if path:
             try:
                 path.unlink(missing_ok=True)
             except OSError as e:
-                return messagebox.showerror("Can't delete that", str(e), parent=self)
+                return pane.showerror("Can't delete that", str(e), parent=self)
         del self.all[self.i]
         if not self.all:
             self.all.append((None, forces.new(self.app.nation.get())))
@@ -257,7 +258,7 @@ class ForcesMenu(tk.Toplevel):
                     f.write(png)
                 self.say("Saved.")
             except OSError as e:
-                messagebox.showerror("Can't save the card", str(e), parent=self)
+                pane.showerror("Can't save the card", str(e), parent=self)
 
     def battle(self):
         if self.f["units"]:

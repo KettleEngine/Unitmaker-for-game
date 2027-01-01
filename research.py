@@ -212,6 +212,10 @@ def ammo_needs(d, r):
     yield d["kind"] == "Shell" and fill == "Nuclear", "Tactical Nuclear Artillery"
     yield fill == "Atomic", "Atomic Bomb Program"
     yield str(fill).startswith("Hydrogen"), "Thermonuclear (Hydrogen) Bomb Program"
+    yield d.get("push") == "Rocket motor" or d.get("boost"), "Unguided Rocket Artillery"
+    yield d.get("guide") == "Steered by radio", "Early Electromechanical Computing"
+    yield d.get("guide") == "Radar seeker", "Airborne & Fire-Control Radar"
+    yield d.get("guide") == "Television camera", "Transistor Electronics"
     yield d.get("listen"), "Acoustic Torpedoes & Snorkel Submarines"
 
 
@@ -256,6 +260,10 @@ def missile_needs(d, r):
     yield d["target"] == "Cities and bases" and (r["reach"] >= 1000 or d["stages"] > 1), "Intermediate-Range Ballistic Missiles (IRBM)"
     yield d["target"] == "Ships", "Guided-Missile Cruisers & Destroyers"
     yield d["guide"].startswith("Computer"), "Vacuum Tube Mainframe Computers"
+    eyes = (d["seek"], d["seek2"]) if d["guide"].startswith("Homes") else ()
+    yield "Heat" in eyes, "Night Vision & Infrared Scopes"
+    yield "Enemy radar signals" in eyes or d["aux"] == "Jammer", "Global Signals Intelligence (SIGINT) Arrays"
+    yield "Television camera" in eyes or eyes[1:] and eyes[1] != "None", "Transistor Electronics"
     yield d["fill"] == "Nuclear", "Atomic Bomb Program"
     yield d["fill"] == "Hydrogen", "Thermonuclear (Hydrogen) Bomb Program"
 

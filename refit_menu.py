@@ -1,9 +1,10 @@
 """The Refit window: the history of a design, and what it takes to bring older ones up to date."""
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import ttk
 
 import compare
 import economy as eco
+import pane
 import refit
 from chooser import table
 from common import price
@@ -12,7 +13,7 @@ from kinds import calculate
 PANEL, INK, SOFT, GOOD, WARN, BAD, CELL = "#F8F4E9", "#1B1B1B", "#5A5344", "#3E6B2F", "#8A5A00", "#A32D2D", "#ECE4D0"
 
 
-class RefitMenu(tk.Toplevel):
+class RefitMenu(pane.Pane):
     def __init__(self, app):
         super().__init__(app)
         self.app = app
@@ -132,7 +133,7 @@ class RefitMenu(tk.Toplevel):
         i, d = self.at(), self.app.d
         if i is None:
             return
-        if refit.now(d).endswith("since") and not messagebox.askyesno("Go back?", "The changes since the last version you kept will be lost. Carry on?", parent=self):
+        if refit.now(d).endswith("since") and not pane.askyesno("Go back?", "The changes since the last version you kept will be lost. Carry on?", parent=self):
             return
         self.app.load(refit.back(d, i))
         self.refresh(i)
@@ -140,7 +141,7 @@ class RefitMenu(tk.Toplevel):
 
     def forget(self):
         i, d = self.at(), self.app.d
-        if i is None or not messagebox.askyesno("Forget it?", f"Forget Mk {refit.versions(d)[i]['mark']}? You can't get it back once you save.", parent=self):
+        if i is None or not pane.askyesno("Forget it?", f"Forget Mk {refit.versions(d)[i]['mark']}? You can't get it back once you save.", parent=self):
             return
         self.app.d = dict(d, versions=[v for k, v in enumerate(refit.versions(d)) if k != i])
         self.refresh()

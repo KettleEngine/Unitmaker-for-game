@@ -6,6 +6,7 @@ from tkinter import ttk
 import fight
 import fight_picture
 import forces
+import pane
 from chooser import pick, show_sent, table
 
 PANEL, INK, SOFT, GOOD, BAD = "#F8F4E9", "#1B1B1B", "#5A5344", "#3E6B2F", "#A32D2D"
@@ -13,7 +14,7 @@ BLUE, RED, GREY = fight_picture.BLUE, fight_picture.RED, fight_picture.GREY
 FIGHTS = 200
 
 
-class FightMenu(tk.Toplevel):
+class FightMenu(pane.Pane):
     def __init__(self, app, sides=None):
         super().__init__(app)
         self.app = app
@@ -129,10 +130,7 @@ class FightMenu(tk.Toplevel):
         have = forces.load_all()
         if not have:
             return self.said.config(text="You haven't saved any forces yet. Make one with the Forces button.", fg=SOFT)
-        m = tk.Menu(self, tearoff=False)
-        for _, f in have:
-            m.add_command(label=f"{f['name']} ({forces.sort(f).lower()}, {f['nation']})", command=lambda f=f: self.set_force(i, f))
-        m.tk_popup(self.lists[i].winfo_rootx() + 90, self.lists[i].winfo_rooty() + self.lists[i].winfo_height())
+        pane.choices(self.lists[i], [f"{f['name']} ({forces.sort(f).lower()}, {f['nation']})" for _, f in have], lambda k: self.set_force(i, have[k][1]))
 
     def set_force(self, i, f):
         self.sides[i], self.named[i] = [[d, n] for d, n in f["units"] if d["kind"] in fight.FIGHTERS], f["name"]

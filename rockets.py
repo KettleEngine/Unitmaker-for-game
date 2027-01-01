@@ -2,7 +2,7 @@
 import math
 
 import parts as kit
-from ballistics import aim, blast, mage_time
+from ballistics import TUNE, aim, blast, mage_time, tuning
 from nations import NATIONS, flag
 from ship_draw import line, oval, person, poly, rect, ruler
 
@@ -48,7 +48,8 @@ def tracks(x0, x1, high, colour):
 MOUNTS = ["Towed on wheels", "On a truck", "On an armoured half-track", "On armoured tracks"]
 FILLS = {"High explosive": (1.0, 1.0), "Fire": (0.75, 1.0), "Smoke": (0.12, 1.0), "Splinters": (1.2, 1.0), "Nuclear": (60.0, 1.0)}
 STEADY = {"Fins": 1.0, "Spin": 0.72}
-LAUNCHER = dict(kind="Rocket launcher", name="New rocket launcher", nation="Union", cal=13.2, long=1.45, motor=17, share=22, fill="High explosive", steady="Fins", tubes=16, tidy=True, mount=MOUNTS[1], elev=45, aim=30, armour=0, reload=1, crew=6, mg=0, radio=True, sight=True, fast=False, mages=4, **MAGIC)
+POPS = {"When it hits": (1.0, 1.0), "Just after it hits (inside)": (0.85, 1.02), "Above the ground (timed)": (1.12, 1.05)}  # danger area, cost
+LAUNCHER = dict(kind="Rocket launcher", name="New rocket launcher", nation="Union", cal=13.2, long=1.45, motor=17, share=22, fill="High explosive", steady="Fins", pop="When it hits", swift=0, agile=0, tubes=16, tidy=True, mount=MOUNTS[1], elev=45, aim=30, armour=0, reload=1, crew=6, mg=0, radio=True, sight=True, fast=False, mages=4, **MAGIC)
 LAUNCHER_PRESETS = {
     "Truck rocket launcher": dict(LAUNCHER),
     "Towed rocket launcher": dict(LAUNCHER, cal=15, long=1.0, motor=20, share=9, steady="Spin", tubes=6, mount=MOUNTS[0], crew=4, reload=3, radio=False),
@@ -57,7 +58,7 @@ LAUNCHER_PRESETS = {
     "Armoured rocket battery": dict(LAUNCHER, cal=14, long=2.2, motor=32, share=18, steady="Spin", tubes=32, mount=MOUNTS[3], armour=14, crew=5, mg=1, fast=True, elev=50),
 }
 LAUNCHER_TABS = {
-    "Rocket": [("cal", "Rocket width", 5, 60, 0.1, "cm"), ("long", "Rocket length", 0.5, 8, 0.05, "m"), ("motor", "Rocket fuel, share of its weight", 5, 55, 1, "%"), ("share", "Explosive, share of its weight", 3, 50, 1, "%"), ("fill", "Filling", list(FILLS)), ("steady", "Kept straight by", list(STEADY))],
+    "Rocket": [("cal", "Rocket width", 5, 60, 0.1, "cm"), ("long", "Rocket length", 0.5, 8, 0.05, "m"), ("motor", "Rocket fuel, share of its weight", 5, 55, 1, "%"), ("share", "Explosive, share of its weight", 3, 50, 1, "%"), ("fill", "Filling", list(FILLS)), ("steady", "Kept straight by", list(STEADY)), ("pop", "When it goes off", list(POPS)), TUNE[0], ("agile", "Engine set up for a steady flight", *TUNE[1][2:])],
     "Launcher": [("mount", "Carried", MOUNTS), ("tubes", "Rockets ready to fire", 1, 60, 1, ""), ("reload", "Extra full loads carried", 0, 4, 1, ""), ("elev", "Highest angle", 15, 65, 1, "°"), ("aim", "Angle in the picture", 0, 65, 1, "°"), ("armour", "Armour", 0, 40, 1, "mm"), ("crew", "Crew", 1, 14, 1, ""), ("mg", "Machine guns", 0, 3, 1, "")],
     "Tech": [("sight", "Precision sights"), ("radio", "Radio set"), ("fast", "Powered reloading")],
 }
@@ -69,10 +70,12 @@ def launcher_calc(d):
     burn = d["motor"] / 100
     v = 1900 * math.log(1 / (1 - burn)) * (1.19 if d["m_engine"] else 1)
     reach = v * v / 9810 * 0.60 * (math.sin(math.radians(2 * d["elev"])) if d["elev"] < 45 else 1)
+    quick, longer, turns = tuning(d)
+    v, reach = v * quick, reach * longer
     boom, _ = FILLS[d["fill"]]
     filling = kg * d["share"] / 100
-    hurt = blast(filling * 7) * boom ** 0.5 * (1.3 if d["m_guns"] else 1)
-    error = reach * 1000 * (0.024 if d["sight"] else 0.034) * STEADY[d["steady"]] * (0.6 if d["m_guns"] else 1)
+    hurt = blast(filling * 7) * boom ** 0.5 * (1.3 if d["m_guns"] else 1) * POPS[d["pop"]][0]
+    error = reach * 1000 * (0.024 if d["sight"] else 0.034) * STEADY[d["steady"]] * (0.6 if d["m_guns"] else 1) / turns**2 / quick**0.5
     n, wide = d["tubes"], d["cal"] / 100 * 1.35
     rack = 0.25 + n * kg * 0.45 / 1000
     towed, tracked, half = d["mount"] == MOUNTS[0], d["mount"] == MOUNTS[3], d["mount"] == MOUNTS[2]
@@ -117,7 +120,7 @@ def launcher_calc(d):
     hours = total * 700 * (d["m_guns"] + d["m_engine"]) + plate * 1300 * d["m_armour"]
     kind = "Towed rocket launcher" if towed else "Armoured rocket battery" if tracked else "Half-track rocket launcher" if half else "Rocket truck"
     return dict(ok=not bad, bad=bad, warn=warn, parts=parts, capacity=capacity, total=total, spare=capacity - total, type=kind, kg=kg, v=v, reach=reach, blast=hurt, error=error, again=again, salvo=salvo, kmh=kmh, area=area, cols=cols, rows=rows, filling=filling,
-        power=power * (1.12 if d["m_armour"] else 1), hours=hours, years=mage_time(hours, d["mages"]), months=0.8 + total / 9, cost=2 + base * 2.1 + rack * 5 + plate * 3 + load * 3.2 + tech * 8 + 900 * (d["fill"] == "Nuclear"),
+        power=power * (1.12 if d["m_armour"] else 1), hours=hours, years=mage_time(hours, d["mages"]), months=0.8 + total / 9, cost=2 + base * 2.1 + rack * 5 + plate * 3 + load * 3.2 * POPS[d["pop"]][1] + tech * 8 + 900 * (d["fill"] == "Nuclear"),
         hints={"Rocket": f"Each rocket weighs {kg:,.0f} kg and leaves at {v:,.0f} m/s. Fuel gives range, explosive gives a bigger bang.", "Launcher": f"A full salvo takes {salvo:.0f} seconds, then {again:.0f} minutes to load again."})
 
 
@@ -197,7 +200,17 @@ TARGETS = ["Aircraft", "Cities and bases", "Ships"]
 GUIDES = {"Set before launch": (0.021, 0.5), "Steered by radio": (0.011, 3), "Rides a radar beam": (0.009, 6), "Homes in by itself": (0.004, 11), "Computer and gyroscopes": (0.0035, 14)}  # miss as a share of range, cost
 BASES = ["Fixed launch pad", "Towed launcher", "Truck launcher", "Armoured tracks"]
 WARHEADS = {"High explosive": 1.0, "Splinters": 1.35, "Nuclear": 0, "Hydrogen": 0}
-MISSILE = dict(kind="Missile", name="New missile", nation="Union", target=TARGETS[0], guide="Rides a radar beam", dia=30, long=7.0, burn=55, liquid=False, stages=1, boosters=1, warhead=60, fill="Splinters", base=BASES[0], ready=1, wings=True, prox=True, crew=12, radar=True, mages=8, **MAGIC)
+HOMES = "Homes in by itself"
+SEEKERS = {  # chance against aircraft, against ships, how far it can see in km, cost
+    "Radar": (1.0, 1.0, 9999, 0), "Radar, lit up by the launcher": (0.96, 0.96, 70, -4), "Heat": (1.08, 0.94, 25, 2), "Enemy radar signals": (0.55, 0.86, 9999, 1), "Television camera": (0.90, 1.06, 40, 6)}
+BOTH = ["Backup (if the first finds nothing)", "Double check (ignores decoys)"]
+LOST = ["Blows itself up", "Searches again"]
+DODGES = {"Straight in": (1.0, 1.0), "Weaves from side to side": (1.06, 0.97), "Corkscrews": (1.10, 0.94)}  # chance against ships, range
+ROUTES = ["Straight there", "Follows a set route (around islands)"]
+STARTS = ["Engine lights at once (hot)", "Pushed out first, then lights (cold)"]
+AUX = {  # chance against ships, share of its weight, cost
+    "None": (1.0, 0, 0), "Hardened skin": (1.07, 0.035, 2), "Radar-soaking paint": (1.06, 0.008, 3), "Jammer": (1.09, 0.025, 7), "Decoys": (1.13, 0.045, 9), "Cold gas jets": (1.05, 0.02, 1.5), "Quick-start electronics": (0.94, 0.005, 3)}
+MISSILE = dict(kind="Missile", name="New missile", nation="Union", target=TARGETS[0], guide="Rides a radar beam", dia=30, long=7.0, burn=55, liquid=False, stages=1, boosters=1, warhead=60, fill="Splinters", base=BASES[0], ready=1, wings=True, prox=True, crew=12, radar=True, mages=8, seek="Radar", seek2="None", both=BOTH[0], lost=LOST[0], dodge="Straight in", route=ROUTES[0], start=STARTS[0], aux="None", swift=0, agile=0, **MAGIC)
 MISSILE_PRESETS = {
     "Early anti-air missile": dict(MISSILE, dia=35, long=8.5, burn=50, warhead=130, crew=20),
     "Mobile anti-air missile": dict(MISSILE, dia=36, long=5.0, burn=52, warhead=55, guide="Homes in by itself", base=BASES[3], ready=3, crew=6, boosters=0),
@@ -208,6 +221,7 @@ MISSILE_PRESETS = {
 MISSILE_TABS = {
     "Missile": [("target", "Meant for", TARGETS), ("dia", "Width", 8, 320, 1, "cm"), ("long", "Length", 1.5, 32, 0.1, "m"), ("burn", "Fuel, share of its weight", 20, 92, 1, "%"), ("liquid", "Liquid fuel (stronger, slow to prepare)"), ("stages", "Stages", 1, 3, 1, ""), ("boosters", "Launch booster rockets", 0, 4, 1, ""), ("wings", "Wings and fins")],
     "Warhead": [("warhead", "Warhead", 2, 5000, 1, "kg"), ("fill", "Filling", list(WARHEADS)), ("guide", "Guidance", list(GUIDES)), ("prox", "Goes off near the target")],
+    "Seeker": [("seek", "First seeker", list(SEEKERS)), ("seek2", "Second seeker", ["None", *SEEKERS]), ("both", "The second one is for", BOTH), ("lost", "If it loses the target", LOST), ("dodge", "On the way in", list(DODGES)), ("route", "Path", ROUTES), ("start", "Launch", STARTS), ("aux", "Extra part", list(AUX)), *TUNE],
     "Launcher": [("base", "Launched from", BASES), ("ready", "Missiles ready to fire", 1, 8, 1, ""), ("crew", "Crew", 2, 120, 1, ""), ("radar", "Its own radar")],
 }
 
@@ -217,13 +231,24 @@ def missile_calc(d):
     kg = math.pi / 4 * (d["dia"] / 100) ** 2 * d["long"] * (500 if d["liquid"] else 1350)
     burn = d["burn"] / 100
     left = kg * (1 - burn)
-    shell = left - d["warhead"]
+    homing = d["guide"] == HOMES
+    also = homing and d["seek2"] not in ("None", d["seek"])
+    quick, longer, turns = tuning(d)
+    better, heavy, dear = AUX[d["aux"]]
+    extra = kg * heavy + (6 + 0.01 * kg) * also
+    shell = left - d["warhead"] - extra
     least = kg * (0.075 if d["liquid"] else 0.12) * (0.94 if d["stages"] > 1 else 1) + 8
     v = (2550 if d["liquid"] else 2150) * math.log(1 / (1 - burn)) * (1 + 0.16 * (d["stages"] - 1)) * (1.19 if d["m_engine"] else 1) + 90 * d["boosters"]
+    v *= quick
     drag = 0.16 if air else 0.40 if d["wings"] and d["target"] == TARGETS[2] else 0.46
     reach = min(9000, v * v / 9810 * drag) if not air else min(160, v * v / 9810 * drag)
+    reach *= longer / quick**2 * (DODGES[d["dodge"]][1] if not air else 1) * (0.96 if d["start"] == STARTS[1] else 1) * (0.9 if d["route"] == ROUTES[1] else 1)  # the speed is already in the range
     if d["target"] == TARGETS[2]:
         reach = min(reach, 200)
+    if air:
+        reach = min(reach, 160)
+    if homing:
+        reach = min(reach, max(SEEKERS[x][2] for x in (d["seek"], d["seek2"] if also else d["seek"])))
     if d["guide"] in ("Rides a radar beam", "Steered by radio"):
         reach = min(reach, 90)
     high = min(28000, reach * 480) if air else 0
@@ -233,11 +258,19 @@ def missile_calc(d):
     hurt = {"Nuclear": 1500, "Hydrogen": 7000}.get(d["fill"]) or blast(d["warhead"] * 4) * WARHEADS[d["fill"]] ** 0.5
     aimed = hurt * (1.6 if d["prox"] else 0.45) if air else 9.0
     chance = 0 if d["target"] == TARGETS[1] else min(0.92, 0.85 * aimed / (aimed + error) * (1.25 if d["guide"].startswith("Homes") else 1))
+    if chance:
+        ship = d["target"] == TARGETS[2]
+        chance *= turns * (1 + 0.1 * d["swift"] / 100) * (better * DODGES[d["dodge"]][0] * (1.04 if d["route"] == ROUTES[1] else 1) if ship else 1.05 if d["aux"] == "Cold gas jets" else 0.92 if d["aux"].startswith("Quick") else 1)
+        if homing:
+            eyes = [SEEKERS[x][ship] for x in (d["seek"], d["seek2"] if also else d["seek"])]
+            chance *= (max(eyes) * (1.05 if d["both"] == BOTH[0] else 1.10) if also else eyes[0]) * (1.04 if d["lost"] == LOST[1] else 1)
+        chance = min(0.95, chance)
     n = d["ready"]
     gear = {BASES[0]: 6 + kg / 1000 * 0.8, BASES[1]: 1.5 + kg / 1000 * 0.45 * n, BASES[2]: 5 + kg / 1000 * 0.5 * n, BASES[3]: 9 + kg / 1000 * 0.9 * n}[d["base"]]
-    parts = {"Hull and fittings": max(0, shell) / 1000, "Fuel": kg * burn / 1000, "Weapons": d["warhead"] / 1000}
+    parts = {"Hull and fittings": max(0, shell) / 1000, "Fuel": kg * burn / 1000, "Weapons": d["warhead"] / 1000, **({"Tech": extra / 1000} if extra else {})}
     capacity = kg / 1000
     prep = 45 * (kg / 1000) ** 0.35 if d["liquid"] else 1.5 if air else 6
+    prep *= 0.35 if d["aux"].startswith("Quick") else 1
     bad, warn = [], []
     if shell < least:
         bad.append(f"No weight left for its shell and engine. Cut the fuel or warhead by {least - shell:,.0f} kg, or make it bigger.")
@@ -259,6 +292,20 @@ def missile_calc(d):
         warn.append("It has to hit the plane directly. A fuse that goes off nearby would help a lot.")
     if air and not d["wings"]:
         bad.append("With no wings or fins, it can't turn to follow a plane.")
+    if (also or d["aux"] != "None") and d["dia"] < 16:
+        bad.append("Too slim for a second seeker or an extra part. Make it at least 16 cm wide.")
+    if homing and d["seek"].endswith("launcher") and not d["radar"]:
+        bad.append("The launcher needs a radar of its own to light up the target.")
+    if homing and "Enemy radar signals" in (d["seek"], d["seek2"]) and not also:
+        warn.append("If the enemy turns their radar off, it has nothing to follow.")
+    if homing and "Television camera" in (d["seek"], d["seek2"]) and not also:
+        warn.append("The camera sees nothing at night or through cloud.")
+    if homing and d["lost"] == LOST[1]:
+        warn.append("When it searches again, it may find one of your own.")
+    if d["target"] == TARGETS[1] and (d["aux"] not in ("None", "Quick-start electronics") or d["dodge"] != "Straight in"):
+        warn.append("Nobody can shoot down a missile aimed at a city yet, so its tricks don't help.")
+    elif air and d["aux"] in ("Radar-soaking paint", "Jammer", "Decoys", "Hardened skin"):
+        warn.append("Planes can't shoot it down, so that extra part is only weight.")
     if d["long"] * 100 / d["dia"] > 32:
         warn.append("Very long and thin: it bends in flight.")
     if d["long"] * 100 / d["dia"] < 5:
@@ -270,7 +317,7 @@ def missile_calc(d):
     kind = ("Mobile anti-air missile" if d["base"] == BASES[3] else "Anti-air missile") if air else "Anti-ship missile" if d["target"] == TARGETS[2] else "Rocket" if reach < 60 else "Short-range ballistic missile" if reach < 1000 else "Mid-range ballistic missile" if reach < 5500 else "Long-range ballistic missile"
     power = (min(1, reach / 45) * 26 + chance * 45 + min(1, n / 3) * 12 + 8 * (d["base"] != BASES[0]) if air else min(1.3, (reach / 2500) ** 0.5) * 40 + min(1, d["warhead"] / 1000) * 14 + min(1, 1500 / error) * 14 + 45 * nuke if d["target"] == TARGETS[1] else min(1, reach / 80) * 25 + chance * 35 + min(1.2, d["warhead"] / 500) * 25)
     hours = kg * (0.9 * d["m_guns"] + 1.2 * d["m_engine"]) + kg * 0.4 * d["m_armour"]
-    each = 1.5 + kg / 1000 * 6 + price * (2 + kg / 2500) + 700 * (d["fill"] == "Nuclear") + 1500 * (d["fill"] == "Hydrogen")
+    each = 1.5 + kg / 1000 * 6 + price * (2 + kg / 2500) + 700 * (d["fill"] == "Nuclear") + 1500 * (d["fill"] == "Hydrogen") + dear + homing * (SEEKERS[d["seek"]][3] + (4 + SEEKERS[d["seek2"]][3] if also else 0)) + (d["route"] == ROUTES[1]) * 2
     return dict(ok=not bad, bad=bad, warn=warn, parts=parts, capacity=capacity, total=sum(parts.values()), spare=max(0, capacity - sum(parts.values())), type=kind, kg=kg, v=v, reach=reach, high=high, error=error, chance=chance, blast=hurt, prep=prep, gear=gear, each=each, nuke=nuke,
         power=power, hours=hours, years=mage_time(hours, d["mages"]), months=1.2 + (kg / 1000) ** 0.6 * 0.5 + 6 * nuke, cost=each * n + gear * 2 + 60 * d["radar"],
         hints={"Missile": f"It burns out at {v:,.0f} m/s. More fuel means more range, as long as there's weight left for its shell.", "Warhead": "Set before launch means it can't be corrected in flight, so it misses by more the further it goes."})

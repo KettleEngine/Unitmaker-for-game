@@ -9,7 +9,7 @@ import air_group
 import munitions as ammo
 import parts as kit
 import turrets
-from ballistics import mage_time, shot_range, speed
+from ballistics import beaten, force_for, mage_time, shot_range, speed
 
 ENGINES = {  # tonnes per shaft horsepower, tonnes of fuel per horsepower-hour, reliability note
     "Coal, piston": (0.100, 0.00095, "Old and slow, but any port can fix it."),
@@ -51,6 +51,15 @@ PRESETS = {
     "Aircraft carrier": dict(WARSHIP, length=225, beam=27, draught=7.6, fullness=55, speed=30, fuel=4000, belt=120, deck=60,
         turret=0, gun=14, per=1, fore=0, aft=0, sec=10, seccal=14, aa=16, tubes=0, flightdeck=True,
         plane1="Carrier fighter", n1=18, plane2="Carrier torpedo plane", n2=14, plane3="Dive bomber", n3=8, spares=4, hangh=5.5, deckpark=25, avgas=130, nbomb=400, ntorp=45, mgammo=12, amag=50, lifts=2, wires=8),
+    "Light carrier": dict(WARSHIP, length=185, beam=22, draught=6.2, fullness=53, speed=30, fuel=2200, belt=75, deck=30,
+        turret=0, gun=12, per=1, fore=0, aft=0, sec=6, seccal=12, aa=16, tubes=0, flightdeck=True,
+        plane1="Carrier fighter", n1=14, plane2="Carrier torpedo plane", n2=8, n3=0, spares=2, hangh=5.5, deckpark=25, avgas=80, nbomb=0, ntorp=24, mgammo=8, amag=25, lifts=2, wires=8),
+    "Escort carrier": dict(WARSHIP, length=150, beam=20, draught=5.6, fullness=58, speed=18, fuel=1300, belt=0, deck=15,
+        turret=0, gun=12, per=1, fore=0, aft=0, sec=2, seccal=12, aa=12, tubes=0, flightdeck=True, hydro=True,
+        plane1="Carrier fighter", n1=10, plane2="Carrier torpedo plane", n2=6, n3=0, spares=2, hangh=5.5, deckpark=25, avgas=60, nbomb=0, ntorp=18, mgammo=6, amag=15, lifts=2, wires=9, cats=1),
+    "Armoured carrier": dict(WARSHIP, length=230, beam=29, draught=8.6, fullness=56, speed=30, fuel=4200, belt=115, deck=80,
+        turret=0, gun=11.4, per=1, fore=0, aft=0, sec=16, seccal=11.4, secmount="Small turrets", aa=32, tubes=0, flightdeck=True, hangtype=air_group.BOX, hangarm=60,
+        plane1="Carrier fighter", n1=14, plane2="Carrier torpedo plane", n2=12, plane3="Dive bomber", n3=6, spares=2, hangh=5.5, deckpark=20, avgas=120, nbomb=300, ntorp=40, mgammo=10, amag=80, lifts=2, wires=8),
     "Minelayer": dict(WARSHIP, length=140, beam=16, draught=5, fullness=54, speed=27, fuel=1300, belt=0, deck=25, turret=20, gun=12, per=1,
         fore=2, aft=2, sec=0, seccal=4, aa=6, tubes=0, n1=0, mines=280),
     "Submarine hunter": dict(WARSHIP, length=72, beam=9.8, draught=2.6, fullness=50, speed=19, fuel=240, belt=0, deck=0, turret=0, gun=10.2, per=1,
@@ -178,11 +187,11 @@ def warship(d):
     weight_min = guns * shell_weight(d["gun"]) * fire_rate(d["gun"]) * tur.loading * tur.aim / 0.99 * ammo.score(fx) * big.fire + d["sec"] / 2 * shell_weight(d["seccal"]) * fire_rate(d["seccal"]) * sgood * ammo.score(fx2) * small_gun.fire
     pen_boost = (2**0.7 if d["m_guns"] else 1) * fx.pen * big.pen * (d["barrel"] / 45) ** 0.55  # imbued guns give twice the energy
     belt_eff = d["belt"] * plate.strong * (1.4 if d["m_armour"] else 1) * (1.08 if d["welded"] else 1)
-    pen10 = penetration(d["gun"], 10) * pen_boost if guns else 0
+    pen10 = beaten(penetration(d["gun"], 10) * pen_boost) if guns else 0
     proof = None
     if guns and d["belt"]:
         p0 = penetration(d["gun"], 0) * pen_boost
-        proof = min(99.0, max(0.0, 0.9 * d["gun"] * math.log(p0 / belt_eff))) if belt_eff < p0 else 0.0
+        proof = min(99.0, max(0.0, 0.9 * d["gun"] * math.log(p0 / force_for(belt_eff)))) if force_for(belt_eff) < p0 else 0.0
 
     # magic: hundreds of thousands of hours for a warship, millions for a battleship
     hours = (main + sec) * 250 * d["m_guns"] + (built * perhp) * 300 * d["m_engine"] + (belt + deck + tarm + inner) * 100 * d["m_armour"]
@@ -265,7 +274,7 @@ def warship(d):
         ok=not bad, bad=bad, warn=warn, parts=parts, capacity=D, total=total, spare=spare, steady=steady, gm=gm,
         shp=shp, crew=round(crew), reach=reach, broadside=broadside, pen10=pen10, proof=proof, guns=guns, freeboard=F, far=far, flak=flak, each=each,
         air=flyers,
-        hints={**flyers.hints, "Extras": "Her planes are in the Aircraft menu. Press Aircraft at the top.", "Turrets": turrets.note(tur, d["turret"], far) if nt else "No main turrets fitted. Add some in the Guns tab.",
+        hints={**flyers.hints, "Extras": "Her planes have their own controls. Press Aircraft above these tabs.", "Turrets": turrets.note(tur, d["turret"], far) if nt else "No main turrets fitted. Add some in the Guns tab.",
                "Ammo": (ammo.shell_note(fx) if nt else "No main guns to load.") + (" " + tp.note if d["tubes"] else "")},
         months=6 + 0.15 * math.sqrt(D), cost=total * 0.9 + machinery * 2.2 + (belt + deck + tarm) * 1.6 + main * 4 + flyers.cost,
         hours=hours, years=mage_time(hours, d["mages"]), power=power, engine_note=note, type=classify(d, D),
@@ -297,7 +306,7 @@ def classify(d, D):
     if d["missiles"] >= 4 and not d["flightdeck"]:
         return "Guided-missile cruiser" if D > 6000 else "Guided-missile destroyer"
     if d["flightdeck"]:
-        return "Supercarrier" if D > 60000 else "Aircraft carrier" if D > 15000 else "Light carrier"
+        return "Supercarrier" if D > 60000 else "Aircraft carrier" if D > 15000 else "Light carrier" if d["speed"] >= 22 else "Escort carrier"
     if d["gun"] >= 25 and d["fore"] + d["mid"] + d["aft"]:
         if D < 12000:
             return "Monitor" if d["speed"] < 18 else "Coastal battleship"

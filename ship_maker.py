@@ -25,7 +25,7 @@ from pathlib import Path
 
 try:
     import tkinter as tk
-    from tkinter import filedialog, messagebox, simpledialog, ttk
+    from tkinter import filedialog, messagebox, ttk
 except ImportError:
     sys.exit("Ship Maker needs tkinter. On Fedora/Bazzite install python3-tkinter, on Ubuntu python3-tk.")
 
@@ -36,9 +36,11 @@ except (ValueError, OSError) as e:  # someone edited the worker sheet and a line
     messagebox.showerror("The worker sheet", str(e))
     sys.exit(str(e))
 import air_group
+import air_menu
 import economy
 import forces
 import munitions
+import pane
 import parts
 import research
 import saved_tabs
@@ -46,6 +48,7 @@ import share
 from chooser import ready
 from common import a_an, imbue_text, money, read_design, read_raw, stats, type_name
 from budget_menu import BudgetMenu
+from builder_menu import TITLE as BUILD, Builder
 from compare_menu import CompareMenu
 from fight_menu import FightMenu
 from forces_menu import ForcesMenu
@@ -89,7 +92,9 @@ class App(tk.Tk):
         style.map("TNotebook.Tab", background=[("selected", PANEL), ("!selected", "#DDD5C1")])
         style.configure("TButton", padding=(8, 5), width=-9)
         style.configure("Bar.TButton", padding=(7, 5), width=-6)
+        style.configure("Small.TButton", padding=(3, 1), width=-6, font=(self.base[0], 9))
         ready(self)
+        pane.install(self)
         nation = list(NATIONS)[-1]
         self.d = dict(KINDS["Warship"].PRESETS["Heavy cruiser"], name=make_name("Warship", nation), nation=nation)
         self.vars, self.job, self.walking, self.hints, self.back = {}, None, None, {}, None
@@ -101,9 +106,9 @@ class App(tk.Tk):
         self.build()
         self.load(self.d)
         if trouble:
-            messagebox.showwarning("Research", trouble)
+            pane.showwarning("Research", trouble)
         if broke:
-            messagebox.showwarning("Industry", broke)
+            pane.showwarning("Industry", broke)
 
     # window ---------------------------------------------------------------
     def build(self):
@@ -116,7 +121,6 @@ class App(tk.Tk):
                 ttk.Button(bar, text=text, command=cmd, style="Bar.TButton").pack(side="left", padx=2)
             ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7, pady=3)
         self.walk_button = ttk.Button(bar, text="Walk", command=self.toggle_walk, style="Bar.TButton")
-        self.air_button = ttk.Button(bar, text="Aircraft", command=self.toggle_air, style="Bar.TButton")
 
         body = ttk.Frame(self)
         body.pack(fill="both", expand=True, padx=10, pady=(0, 10))
@@ -130,7 +134,7 @@ class App(tk.Tk):
         head.pack(fill="x", pady=(0, 8))
         self.name, self.nation = tk.StringVar(), tk.StringVar()
         ttk.Label(head, text="Build a").grid(row=0, column=0, sticky="w")
-        self.kind = ttk.Combobox(head, values=list(KINDS), state="readonly", height=28)
+        self.kind = ttk.Combobox(head, values=[k for kind in KINDS for k in ((kind, CARRIER) if kind == "Warship" else (kind,))], state="readonly", height=29)
         self.kind.grid(row=0, column=1, columnspan=2, padx=(6, 0), pady=2, sticky="ew")
         self.kind.bind("<<ComboboxSelected>>", self.use_kind)
         ttk.Label(head, text="Start from").grid(row=1, column=0, sticky="w")
@@ -150,12 +154,18 @@ class App(tk.Tk):
         self.use_button = ttk.Button(self.return_bar, command=self.use_ammo)
         self.use_button.pack(side="left", fill="x", expand=True, padx=(0, 6))
         ttk.Button(self.return_bar, text="Cancel", command=self.cancel_ammo).pack(side="left")
+        self.sides = tk.Frame(self.left, bg=PANEL)  # only shown for warships: the ship herself, or her planes
+        self.ship_button, self.air_button = (tk.Button(self.sides, relief="flat", borderwidth=0, pady=6, font=(self.base[0], 11, "bold"), cursor="hand2", command=lambda on=on: self.show_air(on)) for on in (False, True))
+        for b in (self.air_button, self.ship_button):
+            b.pack(side="left", fill="x", expand=True, padx=(0, 3))
+        self.air_page = air_menu.AirPage(self)
         self.tabs = ttk.Notebook(self.left)
         self.tabs.pack(fill="both", expand=True)
 
         self.canvas = tk.Canvas(right, height=200, bg=PAPER, highlightthickness=1, highlightbackground="#C9BFA6")
         self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", lambda e: self.later())
+        self.builder = Builder(self, right)
         self.verdict = tk.Label(right, anchor="w", bg=PANEL, font=(self.base[0], 13, "bold"))
         self.verdict.pack(fill="x", pady=(8, 2))
         self.notes = tk.Label(right, anchor="nw", justify="left", bg=PANEL, fg=SOFT, height=3)
@@ -189,12 +199,20 @@ class App(tk.Tk):
         self.gone = parts.hidden(self.d)  # what a fitted part has taken over
         spec = CONTROLS[self.d["kind"]]
         if self.d["kind"] == "Warship":  # the planes have a menu of their own
-            spec = {t: rows for t, rows in spec.items() if (t in air_group.TABS) == self.air}
+            spec = {t: rows for t, rows in spec.items() if (t in air_group.TABS) == self.air and (self.d["flightdeck"] or t not in ("Hangar", "Bombs", "Fuel and stores"))}
         spec = {t: rows for t, rows in spec.items() if any(row[0] not in self.gone for row in rows)}
+        own = self.builder.kind
+        self.builder.show()
+        if own:  # its sections take the place of these tabs
+            self.builder.fill(self.page(BUILD))
+            spec = {t: rows for t, rows in spec.items() if t not in own.tabs}
         many = len(spec) > 8  # squeeze the tabs so every name fits
         ttk.Style(self).configure("TNotebook.Tab", padding=(2 if many else 5, 5), font=(self.base[0], 9 if many else 10))
         for title, rows in spec.items():
             page = self.page(title)
+            if title == air_menu.TITLE:
+                self.air_page.fill(page)
+                continue
             if title in self.r.get("hints", {}):
                 self.hints[title] = ttk.Label(page, wraplength=450, foreground=SOFT)
                 self.hints[title].pack(fill="x", pady=(0, 6))
@@ -286,13 +304,14 @@ class App(tk.Tk):
             entry.bind("<FocusOut>", typed)
         self.vars[key] = v
 
-    def tab_saver(self, page, title, rows):
+    def tab_saver(self, page, title, rows, older=()):
         """The line at the bottom of a tab that saves its settings, or puts saved ones on."""
         ttk.Separator(page).pack(fill="x", pady=(12, 6))
         ttk.Label(page, foreground=SOFT, text=f"Saved “{title}” settings").pack(anchor="w")
         line = ttk.Frame(page)
         line.pack(fill="x", pady=(3, 2))
-        have = saved_tabs.fitting(title, rows)
+        have = {n: x for t in older for n, x in saved_tabs.fitting(t, [row for row in rows if row in CONTROLS[self.d["kind"]].get(t, [])]).items()}  # from before there were sections
+        have.update(saved_tabs.fitting(title, rows))
         box = ttk.Combobox(line, values=list(have), state="readonly" if have else "disabled", width=14)
         box.pack(side="left", fill="x", expand=True)
         box.set("Choose one to use it" if have else "None saved yet")
@@ -302,16 +321,16 @@ class App(tk.Tk):
             ttk.Button(line, text="Delete", width=7, command=lambda: self.forget_tab(title, have)).pack(side="left", padx=(4, 0))
 
     def save_tab(self, title, rows):
-        name = simpledialog.askstring("Save these settings", f"What should these “{title}” settings be called?", parent=self)
+        name = pane.askstring("Save these settings", f"What should these “{title}” settings be called?", parent=self)
         if not name or not name.strip():
             return
         name = " ".join(name.split())[:50]
-        if name in saved_tabs.fitting(title, rows) and not messagebox.askyesno("Replace it?", f"You already have “{title}” settings called {name}. Replace them?"):
+        if name in saved_tabs.fitting(title, rows) and not pane.askyesno("Replace it?", f"You already have “{title}” settings called {name}. Replace them?"):
             return
         try:
             saved_tabs.save(name, title, rows, self.d)
         except OSError as e:
-            messagebox.showerror("Can't save that", str(e))
+            pane.showerror("Can't save that", str(e))
             return
         self.rebuild()
 
@@ -323,17 +342,17 @@ class App(tk.Tk):
         self.later()
 
     def forget_tab(self, title, have):
-        name = simpledialog.askstring("Delete saved settings", f"Type the name of the “{title}” settings to delete:\n" + ", ".join(have), parent=self)
+        name = pane.askstring("Delete saved settings", f"Type the name of the “{title}” settings to delete:\n" + ", ".join(have), parent=self)
         name = " ".join((name or "").split())
         if not name:
             return
         if name not in have:
-            messagebox.showinfo("Not found", f"There are no “{title}” settings called {name}.")
+            pane.showinfo("Not found", f"There are no “{title}” settings called {name}.")
             return
         try:
             saved_tabs.forget(have[name][0])
         except OSError as e:
-            messagebox.showerror("Can't delete that", str(e))
+            pane.showerror("Can't delete that", str(e))
         self.rebuild()
 
     def rebuild(self):
@@ -348,7 +367,8 @@ class App(tk.Tk):
                 self.tabs.select(t)
 
     # changes --------------------------------------------------------------
-    def load(self, d):
+    def load(self, d, air=None):
+        """air: whether to show a ship's planes. Carriers open on them."""
         munitions.refresh()
         self.d = dict(d)
         self.scale_for = None
@@ -363,21 +383,20 @@ class App(tk.Tk):
         else:
             self.return_bar.pack_forget()
         self.r = calculate(self.d)
-        self.kind.set(d["kind"])
-        self.preset.config(values=list(KINDS[d["kind"]].PRESETS))
-        if self.preset.get() not in KINDS[d["kind"]].PRESETS:
+        self.kind.set(kind_name(d))
+        self.preset.config(values=presets_for(kind_name(d)))
+        if self.preset.get() not in presets_for(kind_name(d)):
             self.preset.set("")
         if d["kind"] in ("Walker", "Strider"):
             self.walk_button.pack(side="left", padx=3)
         else:
             self.stop_walk()
             self.walk_button.pack_forget()
+        self.air = d["kind"] == "Warship" and (d["flightdeck"] if air is None else air)
         if d["kind"] == "Warship":
-            self.air_button.config(text="Back to ship" if self.air else "Aircraft")
-            self.air_button.pack(side="left", padx=3)
+            self.sides.pack(fill="x", pady=(0, 6), before=self.tabs)
         else:
-            self.air = False
-            self.air_button.pack_forget()
+            self.sides.pack_forget()
         self.build_tabs()
         self.name.set(d["name"])
         self.nation.set(d["nation"])
@@ -390,6 +409,11 @@ class App(tk.Tk):
             if parts.hidden(self.d) != self.gone or (key == "type" and self.d["kind"] == "Engine"):  # another engine type, or a part of your own, needs other controls
                 self.r = calculate(self.d)
                 self.after_idle(self.rebuild)
+            if key == "flightdeck" and self.d["kind"] == "Warship":  # she turned into a carrier, or stopped being one
+                self.kind.set(kind_name(self.d))
+                self.preset.config(values=presets_for(kind_name(self.d)))
+                self.preset.set("")
+                self.after_idle(self.rebuild)
             self.later()
 
     def later(self):
@@ -398,22 +422,38 @@ class App(tk.Tk):
         self.job = self.after(25, self.refresh)
 
     def use_kind(self, _=None):
-        first = next(iter(KINDS[self.kind.get()].PRESETS))
+        first = presets_for(self.kind.get())[0]
         self.preset.set(first)
-        self.start(KINDS[self.kind.get()].PRESETS[first])
+        self.start(KINDS["Warship" if self.kind.get() == CARRIER else self.kind.get()].PRESETS[first])
 
     def use_preset(self, _=None):
         self.start(KINDS[self.d["kind"]].PRESETS[self.preset.get()])
 
     def start(self, preset):
-        self.load(dict(preset, name=make_name(preset["kind"], self.nation.get()), nation=self.nation.get()))
+        d = dict(preset, name=make_name(preset["kind"], self.nation.get()), nation=self.nation.get())
+        if d.get("flightdeck"):  # the nation may have its own idea of what a carrier takes to sea
+            usual = saved_tabs.usual(d["nation"], CONTROLS["Warship"][air_menu.TITLE])
+            if air_group.listed(usual):
+                munitions.refresh()
+                d.update({f"n{i}": 0 for i in air_group.SLOTS})
+                d.update(usual)
+                d.update(air_group.fitted(d, lambda e: True, grow=False))
+        self.load(d)
 
     def toggle_air(self):
+        self.show_air(not self.air)
+
+    def show_air(self, on):
         """Swaps between the ship and the planes she carries."""
-        self.air = not self.air
-        self.air_button.config(text="Back to ship" if self.air else "Aircraft")
-        self.build_tabs()
-        self.later()
+        if on != self.air:
+            self.air = on
+            self.build_tabs()
+            self.later()
+
+    def mark_sides(self):
+        n = self.r["air"].n
+        for b, text, on in ((self.ship_button, "The ship", not self.air), (self.air_button, f"Aircraft ({n})", self.air)):
+            b.config(text=text, bg="#1F4E79" if on else "#DDD2B6", fg="white" if on else INK, activebackground="#1F4E79" if on else "#CFC2A0", activeforeground="white" if on else INK)
 
     # designing ammunition for a vehicle ------------------------------------
     def design_ammo(self, key):
@@ -440,17 +480,17 @@ class App(tk.Tk):
         """Saves the ammunition and goes back to the vehicle with it loaded."""
         d, back = dict(self.d, name=self.d["name"].strip()), self.back
         if not calculate(d)["ok"]:
-            messagebox.showerror("Not ready", "This design doesn't work yet. Fix the problems in red first.")
+            pane.showerror("Not ready", "This design doesn't work yet. Fix the problems in red first.")
             return
         if not self.name_free(d):
             return
-        if d["name"] in munitions.LIBRARY[d["kind"]] and d["name"] != back["editing"] and not messagebox.askyesno("Replace it?", f"You already have {a_an(d['kind'])} called {d['name']}. Replace it?"):
+        if d["name"] in munitions.LIBRARY[d["kind"]] and d["name"] != back["editing"] and not pane.askyesno("Replace it?", f"You already have {a_an(d['kind'])} called {d['name']}. Replace it?"):
             return
         try:
             SAVES.mkdir(exist_ok=True)
             munitions.store(d)
         except OSError as e:
-            messagebox.showerror("Can't save that", str(e))
+            pane.showerror("Can't save that", str(e))
             return
         self.go_back(d["name"])
 
@@ -459,20 +499,20 @@ class App(tk.Tk):
 
     def go_back(self, name):
         back = self.back
-        self.back, self.air = back["outer"], back["air"]
+        self.back = back["outer"]
         ship = back["design"]
         munitions.refresh()
         if name:
             ship[back["key"]] = name
             parts.chosen(ship, back["key"])
-        self.load(ship)
+        self.load(ship, back["air"])
         self.preset.set(back["preset"])
         self.go_to_tab(back["tab"])
 
     def name_free(self, d):
         """Built-in planes, shells, engines and so on keep their names."""
         if d["kind"] in munitions.BUILDERS and (not d["name"].strip() or d["name"] in KINDS[d["kind"]].PRESETS or d["name"] in munitions.TAKEN):
-            messagebox.showerror("Pick another name", "Give it a name of its own first. That one is empty or belongs to a built-in design.")
+            pane.showerror("Pick another name", "Give it a name of its own first. That one is empty or belongs to a built-in design.")
             return False
         return True
 
@@ -481,7 +521,7 @@ class App(tk.Tk):
 
     def surprise(self):
         self.preset.set("")
-        self.load(random_design(self.d["kind"]))
+        self.load(random_design(self.d["kind"], presets_for(self.kind.get())))
 
     def nations(self):
         if getattr(self, "menu", None) and self.menu.winfo_exists():
@@ -524,7 +564,7 @@ class App(tk.Tk):
         try:
             economy.save_state()
         except OSError as e:
-            messagebox.showerror("Can't save the industry", str(e), parent=parent or self)
+            pane.showerror("Can't save the industry", str(e), parent=parent or self)
 
     def nations_changed(self, old, new):
         """Called when a nation is added, edited, renamed or removed."""
@@ -553,7 +593,7 @@ class App(tk.Tk):
         try:
             research.save_state()
         except OSError as e:
-            messagebox.showerror("Can't save the research", str(e), parent=parent or self)
+            pane.showerror("Can't save the research", str(e), parent=parent or self)
 
     # walking animation ----------------------------------------------------
     def toggle_walk(self):
@@ -594,6 +634,11 @@ class App(tk.Tk):
         self.tech.config(text=tech_text(self.d, r), fg=WARN if r["missing"] else SOFT, wraplength=max(300, self.canvas.winfo_width() - 10))
         self.work.config(text="Work: " + industry.sentence(self.d, r), wraplength=max(300, self.canvas.winfo_width() - 10))
         self.bar(r)
+        self.builder.refresh()
+        if self.d["kind"] == "Warship":
+            self.mark_sides()
+            if self.air:
+                self.air_page.refresh()
         for title, label in self.hints.items():
             label.config(text=r["hints"][title])
         if self.showing("refitting"):
@@ -618,10 +663,19 @@ class App(tk.Tk):
             return
         c.create_text(16, 12, anchor="nw", text=self.d["name"], font=("Georgia", 18), fill=INK)
         c.create_text(16, 42, anchor="nw", text=f"{r['type']}, {self.d['nation']}", fill=SOFT)
+        if self.builder.kind:  # the strip of sections takes most of the room, so the picture goes beside the name
+            left = c.bbox("all")[2] + 16
+            for tx, ty, k, shapes, _ in layout(self.d, r, max(120, w - left - 130), h - 12, None, lambda fit: self.zoom(fit, (w, h, False)), 5):
+                self.shapes(shapes, tx + left, ty + 6, k)
+            self.shapes(corner_flag(self.d, w, 104), 0, 0, 1)
+            return
         views = air_group.views(self.d, r) if self.air else None
         placed = layout(dict(self.d, pose=self.phase * 100) if self.walking else self.d, r, w, h - (100 if views else 66), views, lambda fit: self.zoom(fit, (w, h, self.air)))
         x = 16
-        for colour, text in air_group.legend(self.d, r) if views else []:
+        key = air_group.legend(self.d, r) if views else []
+        if sum(len(text) * 8 + 38 for _, text in key) > w - 20:  # too many for one line, so only the numbers
+            key = [(colour, text.split(" ")[0]) for colour, text in key]
+        for colour, text in key:
             c.create_rectangle(x, h - 24, x + 14, h - 10, fill=colour, outline=INK)
             x = c.bbox(c.create_text(x + 20, h - 17, anchor="w", text=text, fill=INK, font=(self.base[0], 10)))[2] + 18
         for (title, _, _), (_, ty, k, shapes, _) in zip(views or [], placed):
@@ -700,7 +754,7 @@ class App(tk.Tk):
         try:
             raw = read()
             name, wanted = share.stranger(raw), raw.get("nation")
-            if name and messagebox.askyesno("New nation", f"This {'force' if raw['kind'] == 'Force' else 'design'} belongs to {name}, which you don't have yet. Add {name} to your nations, with its flag and colours?", parent=parent or self):
+            if name and pane.askyesno("New nation", f"This {'force' if raw['kind'] == 'Force' else 'design'} belongs to {name}, which you don't have yet. Add {name} to your nations, with its flag and colours?", parent=parent or self):
                 share.settle(raw)
                 self.nations_changed(name, name)
                 name = None
@@ -714,10 +768,10 @@ class App(tk.Tk):
             self.load(d)
             if isinstance(wanted, str) and wanted != d["nation"] and wanted.casefold() != d["nation"].casefold():
                 more = "" if name else " Codes don't carry nations. Ask for the picture card to get the nation too." if "home" not in raw else ""
-                messagebox.showinfo("Different nation", f"You don't have {wanted[:40]}, so this design now belongs to {d['nation']}.{more}", parent=parent or self)
+                pane.showinfo("Different nation", f"You don't have {wanted[:40]}, so this design now belongs to {d['nation']}.{more}", parent=parent or self)
             return True
         except (ValueError, OSError) as e:
-            messagebox.showerror("Can't open that", str(e), parent=parent or self)
+            pane.showerror("Can't open that", str(e), parent=parent or self)
             return False
 
     def numbers(self, d, r):
@@ -760,7 +814,7 @@ class App(tk.Tk):
                 hangar = Path(p).with_name(Path(p).stem + " hangar.svg")
                 hangar.write_text(to_svg(self.d, r, vs=air_group.views(self.d, r), key=air_group.legend(self.d, r)), encoding="utf-8")
                 files.insert(1, hangar.name)
-            messagebox.showinfo("Exported", f"Saved {', '.join(files[:-1])} and {files[-1]}", parent=parent or self)
+            pane.showinfo("Exported", f"Saved {', '.join(files[:-1])} and {files[-1]}", parent=parent or self)
 
 
 def tech_text(d, r):
@@ -774,9 +828,23 @@ def tech_text(d, r):
     return f"{d['nation']} still needs to research: {', '.join(names[:3])}{more}. Earliest year: {year}."
 
 
-def random_design(kind):
+CARRIER = "Aircraft carrier"  # in the list on its own, though it's a warship underneath
+
+
+def kind_name(d):
+    return CARRIER if d["kind"] == "Warship" and d["flightdeck"] else d["kind"]
+
+
+def presets_for(name):
+    """The names to start from, for a line in the "Build a" list."""
+    if name not in ("Warship", CARRIER):
+        return list(KINDS[name].PRESETS)
+    return [n for n, p in KINDS["Warship"].PRESETS.items() if p["flightdeck"] == (name == CARRIER)]
+
+
+def random_design(kind, names=None):
     """A random working design, made by nudging every number on a preset."""
-    presets = list(KINDS[kind].PRESETS.values())
+    presets = [p for n, p in KINDS[kind].PRESETS.items() if not names or n in names]
     nation = random.choice(list(NATIONS))
     lack = lambda d: set(research.missing(nation, research.needs(d, KINDS[kind].calc(d))))
     known = [p for p in presets if not lack(dict(p, nation=nation))]  # stick to what the nation can build, if there is anything

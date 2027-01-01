@@ -4,13 +4,14 @@ from tkinter import ttk
 
 import economy as eco
 import industry
+import pane
 from chooser import table
 from common import time_text
 
 PANEL, SOFT, BAD = "#F8F4E9", "#5A5344", "#A32D2D"
 
 
-class SheetMenu(tk.Toplevel):
+class SheetMenu(pane.Pane):
     def __init__(self, menu):
         super().__init__(menu)
         self.menu = menu

@@ -1,7 +1,8 @@
 """The worker sheet: how much work everything takes. The numbers are in industry.txt; this file matches designs to its lines.
 
-Work is counted in worker-weeks. A rifle at 1,000/400 takes 2.5 of them, a destroyer 16,000.
+Work is counted in worker-weeks. A rifle at 1,000/400 takes 2.5 of them, a usual destroyer 50,000. Bigger or better armed designs take more (see CURVES).
 """
+import math
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -64,7 +65,7 @@ def gun_line(cal, long=False):
 def ship(d, r):
     t, D = r["type"], r["capacity"]
     known = {"Battleship": "battleship", "Fast battleship": "battleship", "Battlecruiser": "battlecruiser", "Heavy cruiser": "heavy-cruiser", "Light cruiser": "light-cruiser", "Destroyer": "destroyer", "Guided-missile destroyer": "destroyer",
-             "Escort": "corvette", "Submarine hunter": "corvette", "Torpedo boat": "torpedo-boat", "Patrol boat": "torpedo-boat", "Aircraft carrier": "fleet-carrier", "Light carrier": "escort-carrier", "Supercarrier": "supercarrier",
+             "Escort": "corvette", "Submarine hunter": "corvette", "Torpedo boat": "torpedo-boat", "Patrol boat": "torpedo-boat", "Aircraft carrier": "fleet-carrier", "Light carrier": "escort-carrier", "Escort carrier": "escort-carrier", "Supercarrier": "supercarrier",
              "Monitor": "heavy-cruiser", "Coastal battleship": "heavy-cruiser"}
     return [known.get(t) or step(D, (700, "torpedo-boat"), (1500, "corvette"), (2800, "destroyer"), (10000, "light-cruiser"), "heavy-cruiser")]
 
@@ -151,7 +152,7 @@ MATCH = {
     "U-boat": lambda d, r: ["submarine-nuclear" if d["nuclear"] else "submarine"], "Airship": lambda d, r: ["zeppelin" if d["rigid"] else "blimp"], "Helicopter": lambda d, r: ["helicopter"],
     "Walker": lambda d, r: [step(r.get("like", r["total"]), (12, "walker-light"), (28, "walker-medium"), "walker-heavy")], "Strider": lambda d, r: [step(r.get("like", r["total"]), *STRIDERS)],
     "Landing craft": lambda d, r: [step(r["capacity"], (150, "craft-small"), (1500, "craft-tank"), "craft-ship")], "Torpedo": lambda d, r: ["torpedo"], "Flamethrower": lambda d, r: ["flamethrower"],
-    **{k: (lambda d, r: [r["batteries"][0]] * r["batteries"][1]) for k in ("Fort", "Coastal fort")},
+    **{k: (lambda d, r: [r["sheet"]]) for k in ("Fort", "Coastal fort")},
     "Grenade": lambda d, r: ["at-grenade" if d["fill"] == "Anti-tank" else "grenade"],
     "Anti-tank launcher": lambda d, r: [{"One-shot anti-tank launcher": "at-oneshot", "Anti-tank missile": "at-missile", "Recoilless gun": "at-rifle"}.get(r["type"], "at-launcher")],
 }
@@ -165,13 +166,87 @@ def line(name):
     return SPARE.setdefault(name, SimpleNamespace(name=name, group="Missing", id=name, note="", people=1000, made=1, work=1000.0, guess=True, only=False))
 
 
+# --- how the work grows with a design ------------------------------------------------------------------------------
+# The sheet gives one number for each class. Ship Maker works out what every design is worth from its own steel, engines, guns, armour and
+# equipment, and reads the work from a line through these points: what a usual design of that class is worth, and its line on the sheet.
+# So a usual battleship costs what the sheet says, and every turret, plate or boiler added to her costs more.
+CURVES = [
+    [(400, "torpedo-boat"), (981.715, "corvette"), (2502.84, "destroyer"), (9389.03, "light-cruiser"), (19483.5, "heavy-cruiser"), (62127.2, "battleship")],
+    [(64704.2, "battlecruiser")], [(16000, "escort-carrier"), (32864.4, "fleet-carrier"), (91495.2, "supercarrier")],
+    [(1204.11, "submarine")], [(7937.83, "submarine-nuclear")], [(1999.92, "zeppelin")], [(188.851, "blimp")],
+    [(27, "craft-small"), (220.418, "craft-tank"), (1842.86, "craft-ship")],
+    [(17.7951, "fighter")], [(26.6042, "scout-plane")], [(35, "light-bomber"), (79.1369, "heavy-bomber")], [(35, "transport-light"), (90, "transport-heavy")],
+    [(99.1903, "jet"), (294.886, "supersonic"), (1135.9, "jet-large")], [(51.9642, "helicopter")],
+    [(7, "tankette"), (20, "light-tank"), (38, "medium-tank"), (68, "early-heavy"), (120, "breakthrough"), (168, "landship")],
+    [(29, "sp-light"), (45.5643, "sp-medium"), (85, "sp-heavy")], [(14, "armoured-car")], [(5, "car"), (6.9, "truck"), (9.6, "heavy-truck"), (14.8781, "hauler")],
+    [(15.2503, "half-track")], [(30.2019, "tracked-carrier")],
+    [(32.9834, "walker-light"), (92, "walker-medium"), (160, "walker-heavy")],
+    [(76.7302, "strider-scout"), (481.468, "strider-line"), (1000, "strider-heavy"), (4704.88, "strider-battle"), (21070.3, "detriment")],
+    [(5.37967, "rockets-towed"), (27.9994, "rockets-truck"), (63.2657, "rockets-tracked")], [(130, "missile-small")], [(111.771, "missile-short"), (632.682, "missile-long")],
+    [(4.42873, "at-rifle"), (11.5, "field-gun"), (25.1007, "medium-gun"), (81.5504, "siege-gun")], [(5.2, "aa-light"), (16.0431, "aa-gun")], [(1.0918, "mortar"), (3.31675, "mortar-heavy")], [(346.344, "railway-gun")],
+    [(0.0064, "mortar-ammo"), (0.0219808, "field-ammo"), (0.05, "medium-ammo"), (0.14, "siege-ammo")], [(0.0223324, "aa-ammo")],
+    [(0.0148, "bomb-small"), (0.094, "bomb-medium"), (0.454, "bomb-large")], [(7.23924, "torpedo")],
+    # forts are counted in work straight away, because the sheet's numbers for them are low for the guns they hold
+    [(270.5, "fort-pillbox"), (1863.22, "fort-bunker"), (32425.9, "fort-guns"), (180474, "fort-big")], [(921.352, "fort-trench")], [(1710.41, "coast-light"), (15043.8, "coast-medium"), (204480, "coast-heavy")],
+]
+CURVE = {name: c for c in CURVES for _, name in c}
+BORES = [(4, "at-rifle"), (9, "field-gun"), (15.5, "medium-gun"), (21, "siege-gun")]  # cm, for the gun of a self-propelled gun
+FLAT = ("Small arm", "Grenade", "Flamethrower", "Anti-tank launcher")  # one soldier's weapon costs what the sheet says
+FORTS = ("Fort", "Coastal fort")
+STEEL = 10  # worker-weeks for one point of a fort's worth. A battleship takes 17, but concrete is easier work than ships' steel
+big_gun_work = lambda cal: 0  # components.py has the real one. parts.py puts it here
+plain = lambda d, r: r  # the same design with standard parts and no magic. kinds.py puts the real one here
+
+
+def read(points, v):
+    """Reads the work off a line through (size, work), straight on both sides of it."""
+    if v <= points[0][0]:
+        return points[0][1] * v / points[0][0]
+    for (a, x), (b, y) in zip(points, points[1:]):
+        if v <= b:
+            return x * (y / x) ** (math.log(v / a) / math.log(b / a))
+    return points[-1][1] * v / points[-1][0]
+
+
+def tidy(v):
+    """Four figures are plenty."""
+    return float(f"{v:.4g}")
+
+
+def size(d, r):
+    """How big a design is, in the numbers of CURVES."""
+    r = plain(d, r)
+    worth = r["cost"] - getattr(r.get("air"), "cost", 0)  # a ship's planes are built on their own
+    if d["kind"] in FORTS:
+        worth = worth * STEEL + r["guns"] * big_gun_work(d["gun"]) + d["sec"] * big_gun_work(d["seccal"])
+    return max(1e-4, worth)
+
+
+def grown(d, r, names):
+    """The lines a design uses, with the work for a design of this size."""
+    out = [line(n) if isinstance(n, str) else n for n in names]
+    curve = CURVE.get(out[0].id)
+    if d["kind"] in FLAT or not curve:
+        return out
+    v, points = size(d, r), [(at, line(n).work) for at, n in curve]
+    work = read(points, v)
+    if d["kind"] in FORTS and v > points[-1][0] and len(points) > 1:  # past the biggest fort on the sheet, every gun and tonne counts in full
+        work = points[-1][1] + v - points[-1][0]
+    out[0] = SimpleNamespace(**{**vars(out[0]), "work": tidy(work)})
+    if d["kind"] == "Tank":  # its guns
+        out[1:] = [SimpleNamespace(**{**vars(x), "work": tidy(read([(at, line(n).work) for at, n in BORES], d["gun"]))}) for x in out[1:]]
+    return out
+
+
 parts_of = lambda d, r, base: []  # parts.py puts the real one here
 
 
 def rate(d, r, parts):
     """Adds the work a design takes to its results. parts is how many of its parts could be enchanted."""
-    lines = [line(n) if isinstance(n, str) else n for n in MATCH[d["kind"]](d, r)]
+    names = MATCH[d["kind"]](d, r)
+    lines = grown(d, r, names)
     base = sum(x.work for x in lines)
+    r["times"] = lines[0].work / (line(names[0]).work if isinstance(names[0], str) else lines[0].work)  # against the sheet's number
     r["fitted"] = parts_of(d, r, base)  # engines, guns and so on of your own, in place of the standard ones
     r["lines"], r["work"] = lines, max(0.1 * base, base + sum(new - old for _, new, old in r["fitted"]))
     r["magic"] = r["work"] * sum(bool(d.get(k)) for k in parts) / max(1, len(parts))  # 1 for 1 when all of it is enchanted
@@ -207,6 +282,9 @@ def sentence(d, r):
         count[x.name] = count.get(x.name, 0) + 1
     names = [(f"{n} × " if n > 1 else "") + k for k, n in count.items()]
     what = names[0] + (f", with {' and '.join(names[1:])} built first" if len(names) > 1 else "")
+    times = r.get("times", 1)
+    if not 0.97 < times < 1.03:
+        what += f", at {few(times) if times < 10 else f'{times:,.0f}'} times the usual one for its size and equipment"
     out = f"{what}{GUESS if r['guess'] else ''}. {work_text(r['work'])}"
     own = [f"{what} ({few(new)} instead of {few(old)})" for what, new, old in r.get("fitted", [])]
     if own:

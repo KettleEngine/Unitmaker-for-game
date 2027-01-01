@@ -3,13 +3,14 @@ import tkinter as tk
 from tkinter import ttk
 
 import compare
+import pane
 from chooser import pick, show_sent
 from kinds import KINDS, calculate
 
 PAPER, PANEL, INK, SOFT, GOOD, CELL = "#EFE7D3", "#F8F4E9", "#1B1B1B", "#5A5344", "#3E6B2F", "#ECE4D0"
 
 
-class CompareMenu(tk.Toplevel):
+class CompareMenu(pane.Pane):
     def __init__(self, app):
         super().__init__(app)
         self.app = app

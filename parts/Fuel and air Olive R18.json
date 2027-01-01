@@ -1,0 +1,12 @@
+{
+  "kind": "Tab",
+  "tab": "Fuel and air",
+  "name": "Olive R18",
+  "from": "Engine",
+  "values": {
+    "juice": "Petrol",
+    "octane": 100,
+    "inject": true,
+    "cool": "Water and radiators"
+  }
+}

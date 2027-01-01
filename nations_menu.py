@@ -2,10 +2,11 @@
 import copy
 import re
 import tkinter as tk
-from tkinter import colorchooser, filedialog, messagebox, ttk
+from tkinter import colorchooser, filedialog, ttk
 from xml.etree.ElementTree import ParseError
 
 import nations
+import pane
 from nations import NATIONS, PLAIN, SERVICES
 
 PANEL, INK, SOFT, PAPER = "#F8F4E9", "#1B1B1B", "#5A5344", "#EFE7D3"
@@ -73,7 +74,7 @@ def flag_svg(art):
     return "\n".join(out + ["</svg>"])
 
 
-class NationsMenu(tk.Toplevel):
+class NationsMenu(pane.Pane):
     def __init__(self, app, changed):
         super().__init__(app)
         self.app, self.changed = app, changed
@@ -184,7 +185,7 @@ class NationsMenu(tk.Toplevel):
         return (self.name.get(), self.prefix.get(), self.first.get(), self.second.get(), dict(self.colours), dict(self.files), set(self.fresh))
 
     def safe_to_leave(self):
-        return self.state_now() == self.before or messagebox.askyesno("Not saved", "You haven't saved your changes. Leave anyway?", parent=self)
+        return self.state_now() == self.before or pane.askyesno("Not saved", "You haven't saved your changes. Leave anyway?", parent=self)
 
     def picked(self, _=None):
         at = self.list.curselection()
@@ -233,7 +234,7 @@ class NationsMenu(tk.Toplevel):
                 raise ValueError("That picture is far too long and thin for a flag.")
         except (OSError, ValueError, KeyError, IndexError, TypeError, ZeroDivisionError, ParseError, tk.TclError) as e:
             why = str(e) if type(e) is ValueError else "I couldn't read that file. Try an SVG, PNG or GIF. For a JPG, open it in Paint and save it as a PNG."
-            messagebox.showerror("Can't use that flag", why, parent=self)
+            pane.showerror("Can't use that flag", why, parent=self)
             return
         first = not self.art
         self.art[key] = art
@@ -317,7 +318,7 @@ class NationsMenu(tk.Toplevel):
         self.changed(old, name)
 
     def stop(self, why):
-        messagebox.showinfo("Almost there", why, parent=self)
+        pane.showinfo("Almost there", why, parent=self)
 
     def remove(self):
         if self.old is None:
@@ -325,7 +326,7 @@ class NationsMenu(tk.Toplevel):
         if len(NATIONS) < 2:
             return self.stop("You need at least one nation.")
         name = self.old
-        if not messagebox.askyesno("Remove nation", f"Remove {name}? Its flag files stay in the flags folder, and saved designs switch to another nation when you open them.", parent=self):
+        if not pane.askyesno("Remove nation", f"Remove {name}? Its flag files stay in the flags folder, and saved designs switch to another nation when you open them.", parent=self):
             return
         entry = NATIONS.pop(name)
         try:

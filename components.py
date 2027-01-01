@@ -45,7 +45,7 @@ GUN_TABS = {
     "Loading": [("breech", "How it opens and loads", list(BREECHES)), ("recoil", "How far it slides back when fired", 8, 140, 1, "cm"), ("sight", "Sights", list(SIGHTS))],
     "Extras": [("brake", "Muzzle brake (less kick, more dust)"), ("fumes", "Fume extractor (keeps the crew's air clean)"), ("liner", "Lining you can swap when it wears out"), ("sleeve", "Heat sleeve (stops the barrel bending in the sun)")],
 }
-SHEET_GUNS = [(1.5, 12), (2, 18), (3.7, 50), (5, 80), (7.5, 140), (10.5, 220), (12, 290), (15.5, 480), (20.3, 1500), (30.5, 4500), (38, 7500), (50, 14000)]  # cm, worker-weeks with its mounting
+SHEET_GUNS = [(1.5, 12), (2, 18), (3.7, 50), (5, 80), (7.5, 140), (10.5, 220), (12, 290), (15.5, 480), (20.3, 4500), (30.5, 13500), (38, 22500), (50, 42000)]  # cm, worker-weeks with its mounting
 
 
 def gun_work(cal):

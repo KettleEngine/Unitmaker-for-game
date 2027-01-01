@@ -7,7 +7,7 @@ import math
 import munitions as ammo
 import parts as kit
 import turrets
-from ballistics import blast, mage_time, punch, shot_range, speed
+from ballistics import beaten, blast, mage_time, punch, shot_range, speed
 from fort_draw import views  # noqa: F401 (kinds.py takes it from here)
 from ship_model import fire_rate, gun_weight, penetration
 
@@ -169,8 +169,8 @@ def calc(d):
     far = shot_range(c, v, d["telev"]) * (0.6 + 0.4 * min(1, c / 38)) * fx.reach * gun.reach * (1.19 if d["m_guns"] else 1) if guns else 0
     vs = speed(40, 1.63)
     far2 = shot_range(d["seccal"], vs, 20) * fx2.reach * side.reach if d["sec"] else 0
-    pen10 = penetration(c, 10) * (v / 760) ** 1.3 * fx.pen * gun.pen * (1.4 if d["m_guns"] else 1) if guns else 0
-    pen = punch(c, v) * fx.pen * gun.pen * (1.4 if d["m_guns"] else 1) if guns else 0
+    pen10 = beaten(penetration(c, 10) * (v / 760) ** 1.3 * fx.pen * gun.pen * (1.4 if d["m_guns"] else 1)) if guns else 0
+    pen = beaten(punch(c, v) * fx.pen * gun.pen * (1.4 if d["m_guns"] else 1)) if guns else 0
     shell = 0.0159 * c**3 * fx.weight
     hurt = blast(0.0159 * c**3) * fx.blast if guns else 0
     rof = fire_rate(c) * quick * gun.rate * (1.0 if d["lifts"] or c < 12 else 0.7) * (min(1.1, tur.loading) if d["mount"] == TURRET else 1)
@@ -307,7 +307,7 @@ def calc(d):
     if coast:
         hints["Coast"] = f"It sees ships up to {sees:.0f} km away." + (f" At night, the searchlights reach {3 + 1.2 * lights**0.5:.0f} km." if lights else " At night it's blind without searchlights." if not d["radar"] else "") + (" " + tp.note if tp else "")
     return dict(ok=not bad, bad=bad, warn=warn, parts=parts, capacity=capacity, total=total, spare=capacity - total, type=kind, tonnes=weight + cover * 0, steel=armour, crew=crew, guns=guns, cannons=guns, tur=tur, far=far, far2=far2, pen10=pen10, pen=pen, shell=shell, blast=hurt, rof=rof, flak=flak, broadside=broadside,
-        wallmm=wall, front=front, lid=lid, stops=stops, bombs=bombs, sees=sees, dodge=dodge, tough=tough, bears=bears, aim=aim, holds=holds, need=need, conc=conc, hours=hours, years=mage_time(hours, d["mages"]), months=months, cost=cost, power=power, hints=hints, batteries=sheet_size(d, guns, conc * min(1, strong / 75) ** 0.7), error=max(8, far * 1000 * 0.006 / aim))
+        wallmm=wall, front=front, lid=lid, stops=stops, bombs=bombs, sees=sees, dodge=dodge, tough=tough, bears=bears, aim=aim, holds=holds, need=need, conc=conc, hours=hours, years=mage_time(hours, d["mages"]), months=months, cost=cost, power=power, hints=hints, sheet=sheet_line(d, guns, conc * min(1, strong / 75) ** 0.7), error=max(8, far * 1000 * 0.006 / aim))
 
 
 def charge(barrel):
@@ -350,18 +350,12 @@ def sort(d, guns, weight, conc, tubes):
     return "Pillbox" if d["long"] * d["wide"] < 120 and not d["down"] else "Strongpoint" if d["plan"] in (SPREAD, ROW, RING) else "Bunker"
 
 
-def sheet_size(d, guns, conc):
-    """(line of the worker sheet, how many of it this is worth). The sheet's batteries are taken to have about four guns."""
+def sheet_line(d, guns, conc):
+    """The line of the worker sheet a fort goes with. industry.py works out how much more or less it takes."""
     c = d["gun"] if guns else 0
     if d["kind"] == COAST_FORT:
-        name = "coast-heavy" if c >= 28 or conc > 25000 else "coast-medium" if c >= 14 or conc > 4500 or d["site"] == LEGS and conc > 1500 else "coast-light"
-        most, each = {"coast-heavy": (60000, 4), "coast-medium": (12000, 5), "coast-light": (3500, 6)}[name]
-    else:
-        name = "fort-big" if conc > 20000 or c >= 28 else "fort-guns" if guns and c >= 10 or conc > 9000 else "fort-trench" if d["wall"] == LOGS else "fort-pillbox" if conc < 350 and not guns else "fort-bunker"
-        most, each = {"fort-big": (60000, 8), "fort-guns": (20000, 10), "fort-trench": (1e9, 8), "fort-pillbox": (1e9, 9), "fort-bunker": (4500, 4)}[name]
-        if name == "fort-trench":
-            return name, max(1, math.ceil(max(d["garrison"] / 200, d["trench"] / 1800)))
-    return name, max(1, math.ceil(max(conc / most, guns / each)))
+        return "coast-heavy" if c >= 28 or conc > 25000 else "coast-medium" if c >= 14 or conc > 4500 or d["site"] == LEGS and conc > 1500 else "coast-light"
+    return "fort-big" if conc > 20000 or c >= 28 else "fort-guns" if guns and c >= 10 or conc > 9000 else "fort-trench" if d["wall"] == LOGS else "fort-pillbox" if conc < 350 and not guns else "fort-bunker"
 
 
 def stats(d, r, money, imbue):

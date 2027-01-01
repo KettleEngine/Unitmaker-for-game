@@ -2,8 +2,9 @@
 import json
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, ttk
 
+import pane
 import share
 from common import read_design
 from kinds import KINDS
@@ -40,7 +41,7 @@ def table(parent, columns, height=10, **more):
     return frame, t
 
 
-class Chooser(tk.Toplevel):
+class Chooser(pane.Pane):
     """Use pick() rather than this."""
     def __init__(self, app, parent, title, kinds):
         super().__init__(parent)
@@ -104,9 +105,9 @@ class Chooser(tk.Toplevel):
         try:
             d = get()
         except (ValueError, OSError) as e:
-            return messagebox.showerror("Can't open that", str(e), parent=self)
+            return pane.showerror("Can't open that", str(e), parent=self)
         if d["kind"] not in self.kinds:
-            return messagebox.showinfo("Not that one", f"{d['name']} is a {d['kind'].lower()}, which can't be used here.", parent=self)
+            return pane.showinfo("Not that one", f"{d['name']} is a {d['kind'].lower()}, which can't be used here.", parent=self)
         self.got = d
         self.destroy()
 

@@ -94,6 +94,21 @@ for _k, _v in {"Warship": (ship.WARSHIP, pick("Warship"), SHIP_TABS), "Airship":
                "Fort": (forts.LAND, forts.LAND_PRESETS, forts.LAND_TABS), "Coastal fort": (forts.COAST, forts.COAST_PRESETS, forts.COAST_TABS)}.items():
     parts.equip(_k, *_v)
 industry.parts_of = parts.prices
+industry.big_gun_work = parts.comp.gun_work
+
+
+def plain(d, r):
+    """A design's results with standard parts, no magic and no atomic warhead. Work starts from these, so own parts and magic never count twice."""
+    e = dict(d)
+    if r.get("fit"):
+        parts.settle(e, r["fit"])
+    e.update({k: False for k in ("m_guns", "m_engine", "m_armour") if k in d}, **{k: parts.STANDARD[v] for k, v in parts.KEYS.items() if k in d})
+    if d["kind"] in ("Missile", "Rocket launcher") and d["fill"] in ("Nuclear", "Hydrogen"):
+        e["fill"] = "High explosive"
+    return r if e == d else KINDS[d["kind"]].calc(e)
+
+
+industry.plain = plain
 with_parts = lambda card: lambda d, r: card(d, r) + parts.lines(d, r)  # names the engine, gun and so on that are fitted
 KINDS = {
     "Warship": SimpleNamespace(DEFAULT=ship.WARSHIP, PRESETS=pick("Warship"), TABS={**SHIP_TABS, **air_group.TABS}, calc=ship.warship, stats=ship_stats, card=ship_card, service="navy", stack=True, good="She floats",
@@ -173,14 +188,14 @@ def bounds(shapes):
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def layout(d, r, width, height, vs=None, zoom=lambda k: k):
+def layout(d, r, width, height, vs=None, zoom=lambda k: k, pad=22):
     """Places the views on a sheet: [(x, y, scale, shapes, water)], with y growing downward.
 
     zoom gets the scale that just fits and returns the one to use."""
     kind = KINDS[d["kind"]]
     vs = vs or kind.views(d, r)
     bs = [bounds(s) for _, s, _ in vs]
-    pad, out = 22, []
+    out = []
     if kind.stack:
         w = max(b[2] - b[0] for b in bs)
         h = sum(b[3] - b[1] for b in bs)

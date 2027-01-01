@@ -4,6 +4,7 @@
 #   1,000/400   means 1,000 workers make 400 a week.
 #   16,000/1    means one takes 16,000 worker-weeks: 1,000 workers for 16 weeks, or 16,000 workers for 1 week.
 # Change any number or name you like, or add lines of your own. Leave the ids alone: they tell Ship Maker which designs use which line.
+# The number is for a usual design of its class. Ship Maker adds work for a bigger or better armed one, and takes some off for a smaller one.
 # Lines you add can have an empty id. Restart Ship Maker to see your changes.
 
 [Economy pools]
@@ -19,7 +20,7 @@ Steel Helmet | 1,000/5,000 | helmet
 Early Infantry Armor | 1,000/800 | body-armour
 Winter Overcoats & Heavy Woolens | 1,000/1,250 | overcoat
 Full Cold-Weather Gear (Arctic) | 1,000/500 | arctic | Lower if it isn't rated for the Arctic.
-Cigarettes (sticks) | 1,000/50,000,000 | cigarettes | 2,500,000 packs of 20.
+Cigarettes (sticks) | 1,000/5,000,000 | cigarettes | 250,000 packs of 20.
 
 [Small Arms & Infantry Weapons]
 Bayonets / Combat Knives | 1,000/4,000 | bayonet
@@ -46,15 +47,15 @@ Field Howitzers (75–105mm) | 1,000/4 | field-gun
 Field Howitzer Ammo | 1,000/3,000 | field-ammo
 Medium Artillery (155mm) | 1,000/2 | medium-gun
 Medium Artillery Ammo | 1,000/1,000 | medium-ammo
-Siege Artillery (200mm+) | 4,000/1 | siege-gun
+Siege Artillery (200mm+) | 12,000/1 | siege-gun
 Siege Artillery Ammo | 1,000/250 | siege-ammo
 Anti-Aircraft (75–88mm) | 1,000/3 | aa-gun
 Anti-Aircraft Ammo (Timed-Fuze Flak) | 1,000/2,200 | aa-ammo
 
 [Self-Propelled Artillery]
-Light SP Howitzer (75–105mm, truck/half-track) | 1,000/6 | sp-light | The vehicle only. The gun must be built first.
-Medium SP Howitzer (120–155mm, tracked) | 1,000/1.5 | sp-medium | 3 every 2 weeks. The vehicle only. The gun must be built first.
-Heavy SP / Assault Gun (150–200mm+) | 2,000/1 | sp-heavy | The vehicle only. The gun must be built first.
+Light SP Howitzer (75–105mm, truck/half-track) | 1,000/12 | sp-light | The vehicle only. The gun must be built first.
+Medium SP Howitzer (120–155mm, tracked) | 1,000/4 | sp-medium | The vehicle only. The gun must be built first.
+Heavy SP / Assault Gun (150–200mm+) | 1,000/1 | sp-heavy | The vehicle only. The gun must be built first.
 
 [Vehicles & Heavy Transport]
 Car (Unarmored Staff/Light) | 1,000/60 | car
@@ -74,7 +75,7 @@ Scout Plane | 1,000/3 | scout-plane
 Early Fighter | 1,000/2 | fighter
 Light Bomber | 1,000/1 | light-bomber
 Heavy Bomber | 5,000/1 | heavy-bomber
-Zeppelin | 20,000/1 | zeppelin
+Zeppelin | 150,000/1 | zeppelin
 
 [Key Kits & Rail]
 Communications Kit | 1,000/220 | kit-comms | Phones, radios, wire, optics.
@@ -89,16 +90,16 @@ Medium Coastal Battery | 4,000/1 | coast-medium | Casemates, fire control, bunke
 Heavy Fortress Battery | 25,000/1 | coast-heavy | 305mm+, deep tunnels, ring.
 
 [Naval Vessels]
-Torpedo Boat / Gunboat / Minesweeper | 2,500/1 | torpedo-boat
-Corvette / Sloop | 6,000/1 | corvette
-Submarine | 12,000/1 | submarine
-Destroyer | 16,000/1 | destroyer
-Light Cruiser | 60,000/1 | light-cruiser
-Heavy Cruiser | 95,000/1 | heavy-cruiser
-Seaplane Tender / Escort Carrier | 110,000/1 | escort-carrier
-Fleet Aircraft Carrier | 210,000/1 | fleet-carrier
-Battlecruiser | 250,000/1 | battlecruiser
-Battleship / Dreadnought | 320,000/1 | battleship
+Torpedo Boat / Gunboat / Minesweeper | 10,000/1 | torpedo-boat
+Corvette / Sloop | 20,000/1 | corvette
+Submarine | 32,000/1 | submarine
+Destroyer | 50,000/1 | destroyer
+Light Cruiser | 230,000/1 | light-cruiser
+Heavy Cruiser | 340,000/1 | heavy-cruiser
+Seaplane Tender / Escort Carrier | 360,000/1 | escort-carrier
+Fleet Aircraft Carrier | 700,000/1 | fleet-carrier
+Battlecruiser | 775,000/1 | battlecruiser
+Battleship / Dreadnought | 1,050,000/1 | battleship
 
 [Enchant only]
 Machinery | 1,000/1 | machinery | Makes one set of 1,000 workers do 1.5 times the work.
@@ -116,7 +117,7 @@ Reloadable AT Launcher | 1,000/120 | at-launcher
 Guided AT Missile | 1,000/8 | at-missile
 Light Anti-Aircraft Gun (under 75mm) | 1,000/10 | aa-light
 Heavy Mortar | 1,000/8 | mortar-heavy
-Railway Gun | 25,000/1 | railway-gun
+Railway Gun | 75,000/1 | railway-gun
 Small Bomb (up to 40 kg) | 1,000/3,000 | bomb-small
 Medium Bomb (up to 300 kg) | 1,000/600 | bomb-medium
 Large Bomb (over 300 kg) | 1,000/100 | bomb-large
@@ -140,12 +141,12 @@ Helicopter | 1,000/1 | helicopter
 Jet Fighter | 2,000/1 | jet
 Supersonic Fighter | 4,000/1 | supersonic
 Large Jet | 20,000/1 | jet-large
-Blimp | 5,000/1 | blimp
-Landing Craft | 1,000/1 | craft-small
-Tank Landing Craft | 4,000/1 | craft-tank
-Landing Ship | 20,000/1 | craft-ship
-Nuclear Submarine | 40,000/1 | submarine-nuclear
-Supercarrier | 450,000/1 | supercarrier
+Blimp | 37,500/1 | blimp
+Landing Craft | 4,000/1 | craft-small
+Tank Landing Craft | 16,000/1 | craft-tank
+Landing Ship | 67,000/1 | craft-ship
+Nuclear Submarine | 200,000/1 | submarine-nuclear
+Supercarrier | 1,500,000/1 | supercarrier
 Scout Strider (under 45t) | 12,000/1 | strider-scout
 Line Strider (45–150t) | 40,000/1 | strider-line
 Heavy Strider (150–600t) | 250,000/1 | strider-heavy

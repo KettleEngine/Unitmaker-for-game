@@ -26,6 +26,28 @@ def punch(cal, v):
     return 11.2 * cal * (v / 760) ** 1.3 * 0.92
 
 
+def tuning(d):
+    """How an engine is set up: (speed, range, turning) against an even mix, where 1 is the same."""
+    fast, agile = d.get("swift", 0), d.get("agile", 0)
+    agile = min(agile, 34 - fast)  # the three add up to all of it
+    return 1 + 0.5 * fast / 100, 1 - 0.9 * (fast + agile) / 100, 1 + 0.25 * agile / 100
+
+
+TUNE = [("swift", "Engine set up for speed", -33, 67, 1, "%"), ("agile", "Engine set up for turning", -33, 67, 1, "%")]  # what's left goes to range
+
+LIMIT, ROOM = 700, 400  # mm. The best battleship guns ever built beat about 700 mm
+
+
+def beaten(mm):
+    """Past 700 mm of steel a shell breaks up instead of going through, so a bigger gun gains less and less. Nothing gets past 1,100 mm."""
+    return mm if mm <= LIMIT else LIMIT + (mm - LIMIT) / (1 + (mm - LIMIT) / ROOM)
+
+
+def force_for(mm):
+    """The other way round: how hard a shell has to hit to beat this much steel."""
+    return mm if mm <= LIMIT else LIMIT + (mm - LIMIT) / (1 - (mm - LIMIT) / ROOM) if mm < LIMIT + ROOM - 1 else 1e9
+
+
 def blast(shell_kg):
     """Danger radius of a shell, in metres."""
     return 14 * (max(0.01, shell_kg) / 7) ** 0.36

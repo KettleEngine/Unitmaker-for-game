@@ -1,0 +1,12 @@
+{
+  "kind": "Tab",
+  "tab": "Engine",
+  "name": "Olive V12",
+  "from": "Engine",
+  "values": {
+    "type": "Petrol (pistons)",
+    "metal": "Cast steel",
+    "care": "Ordinary",
+    "margin": 130
+  }
+}
