@@ -20,18 +20,20 @@ MENUS = {k: ammo.register(k, *SPECS[k][:3], standard=STANDARD[k]) for k in PARTS
 KEYS = {"mill": ENGINE, "maingun": GUN, "sidegun": GUN, "plate": PLATE, "running": GEAR, "wireless": RADIO}
 ammo.KEYS.update(KEYS)
 
+FORTS = ("Fort", "Coastal fort")
 MOST = 12  # engines in one vehicle
 LAND, AIRBORNE = (eng.PETROL, eng.DIESEL, eng.GAS, eng.ROTOR, eng.BULB), (eng.PETROL, eng.DIESEL, eng.ROTOR)
 RUNS = {  # the types of engine that can drive each thing
     "Tank": LAND + (eng.STEAM,), "Troop carrier": LAND + (eng.STEAM,), "Walker": LAND + (eng.STEAM, eng.TURBINE), "Strider": tuple(t for t in eng.TYPES if t != eng.JET), "Aircraft": AIRBORNE + (eng.JET, eng.GAS), "Helicopter": AIRBORNE + (eng.GAS,),
-    "Warship": tuple(t for t in eng.TYPES if t != eng.JET), "U-boat": (eng.DIESEL, eng.PETROL, eng.BULB, eng.URANIUM, eng.SPICE), "Airship": AIRBORNE + (eng.GAS,), "Landing craft": LAND + (eng.STEAM, eng.TURBINE)}
-START = {"Tank": "Tank petrol engine", "Troop carrier": "Truck petrol engine", "Walker": "Tank petrol engine", "Strider": "Strider turbine", "Aircraft": "V aircraft engine", "Helicopter": "Helicopter gas turbine", "Warship": "Ship oil turbine", "U-boat": "U-boat diesel engine", "Airship": "Airship diesel engine", "Landing craft": "Landing craft diesel engine"}
-TAB = {"Warship": "Engines", "U-boat": "Engines", "Airship": "Engines", "Aircraft": "Engines", "Landing craft": "Engine"}  # where the engine goes; "Engine" for the rest
-COUNTS = ("Tank", "Troop carrier", "Walker", "Strider", "Helicopter")  # you choose how many engines. A plane already has a number, and ships work out their own
-GUNS = {"Tank": ("Weapons", "gun"), "Walker": ("Weapons", "gun"), "Strider": ("Arms", "gun"), "Warship": ("Guns", "gun"), "U-boat": ("Weapons", "gun")}
-PLATES = {"Tank": "Armour", "Troop carrier": "Armour", "Walker": "Body", "Strider": "Body", "Warship": "Armour", "Landing craft": "Weapons"}
+    "Warship": tuple(t for t in eng.TYPES if t != eng.JET), "U-boat": (eng.DIESEL, eng.PETROL, eng.BULB, eng.URANIUM, eng.SPICE), "Airship": AIRBORNE + (eng.GAS,), "Landing craft": LAND + (eng.STEAM, eng.TURBINE),
+    **{k: tuple(t for t in eng.TYPES if t != eng.JET) for k in FORTS}}
+START = {"Tank": "Tank petrol engine", "Troop carrier": "Truck petrol engine", "Walker": "Tank petrol engine", "Strider": "Strider turbine", "Aircraft": "V aircraft engine", "Helicopter": "Helicopter gas turbine", "Warship": "Ship oil turbine", "U-boat": "U-boat diesel engine", "Airship": "Airship diesel engine", "Landing craft": "Landing craft diesel engine", "Fort": "Tank diesel engine", "Coastal fort": "Tank diesel engine"}
+TAB = {"Warship": "Engines", "U-boat": "Engines", "Airship": "Engines", "Aircraft": "Engines", "Landing craft": "Engine", "Fort": "Garrison", "Coastal fort": "Garrison"}  # where the engine goes; "Engine" for the rest
+COUNTS = ("Tank", "Troop carrier", "Walker", "Strider", "Helicopter", *FORTS)  # you choose how many engines. A plane already has a number, and ships work out their own
+GUNS = {"Tank": ("Weapons", "gun"), "Walker": ("Weapons", "gun"), "Strider": ("Arms", "gun"), "Warship": ("Guns", "gun"), "U-boat": ("Weapons", "gun"), "Fort": ("Guns", "gun"), "Coastal fort": ("Guns", "gun")}
+PLATES = {"Tank": "Armour", "Troop carrier": "Armour", "Walker": "Body", "Strider": "Body", "Warship": "Armour", "Landing craft": "Weapons", "Fort": "Turrets", "Coastal fort": "Turrets"}
 GEARS = {"Tank": "Hull", "Troop carrier": "Hull"}
-RADIO_KM = {"Tank": 10, "Troop carrier": 10, "Walker": 10, "Strider": 20, "Aircraft": 35, "Helicopter": 30, "Warship": 700, "U-boat": 500, "Airship": 400, "Landing craft": 60, "Rocket launcher": 10}  # a standard set
+RADIO_KM = {"Tank": 10, "Troop carrier": 10, "Walker": 10, "Strider": 20, "Aircraft": 35, "Helicopter": 30, "Warship": 700, "U-boat": 500, "Airship": 400, "Landing craft": 60, "Rocket launcher": 10, "Fort": 120, "Coastal fort": 250}  # a standard set
 
 
 # --- putting the menus into each vehicle -------------------------------------------------------------------------
@@ -54,11 +56,11 @@ def equip(kind, default, presets, tabs):
         tab, before = GUNS[kind]
         insert(tabs[tab], ("maingun", "Gun fitted", MENUS[GUN]))
         new["maingun"] = STANDARD[GUN]
-        if kind == "Warship":
+        if kind in ("Warship", *FORTS):
             insert(tabs[tab], ("sidegun", "Smaller guns fitted", MENUS[GUN]), "sec")
             new["sidegun"] = STANDARD[GUN]
     if kind in PLATES:
-        insert(tabs[PLATES[kind]], ("plate", "Armour made from", MENUS[PLATE]), None if PLATES[kind] in ("Armour", "Weapons") else "crew")
+        insert(tabs[PLATES[kind]], ("plate", "Armour made from", MENUS[PLATE]), None if PLATES[kind] in ("Armour", "Weapons", "Turrets") else "crew")
         new["plate"] = STANDARD[PLATE]
     if kind in GEARS:
         insert(tabs[GEARS[kind]], ("running", "Suspension and gears", MENUS[GEAR]), "layout" if kind == "Tank" else "drive")
@@ -201,7 +203,7 @@ def chosen(d, key, before=None):
             d.update(near(dict(best, name=d["name"], nation=d["nation"]), want))
         return
     if key == "maingun" and fitted_kind(d, key):
-        for n in ("guns", "turrets", "nguns"):
+        for n in ("guns", "turrets", "nguns", "mounts"):
             if d.get(n) == 0 and not (n == "turrets" and d["kind"] != "Walker"):
                 d[n] = 1
 
@@ -211,6 +213,12 @@ def hidden(d):
     if d["kind"] == ENGINE:
         return eng.hidden(d)
     out, k = set(), d["kind"]
+    if k in FORTS:
+        import forts  # which needs this file first
+        out |= forts.hidden(d)
+        out |= {"maingun"} if not d["mounts"] else set()
+        out |= {"sidegun"} if not d["sec"] else set()
+        out |= {"plate"} if "dome" in out else set()
     if k in RUNS:
         if fitted_kind(d, "mill"):
             out |= {"hp", "power", "diesel", "engine", "nuclear"} if k != "Warship" else {"engine"}
@@ -240,7 +248,7 @@ def install(calc):
         fit = look(d)
         d = settle(dict(d), fit)
         d["fit"] = fit
-        endless = fit.mill and not fit.mill.burn and d["kind"] not in ("Warship", "U-boat", "Strider")  # those three have their own rule for reactors
+        endless = fit.mill and not fit.mill.burn and d["kind"] not in ("Warship", "U-boat", "Strider", *FORTS)  # those have their own rule for reactors
         if endless:
             fit.mill.burn = 1e-9
         if fit.radio:
@@ -280,7 +288,7 @@ def install(calc):
                 r["warn"].append("The reactor could melt down.")
             if fit.mill.refuel and fit.mill.refuel < 365:
                 r["warn"].append(f"The reactor needs fresh Nebulium every {fit.mill.refuel:.0f} days.")
-            if fit.mill.sink == eng.SEA and d["kind"] not in ("Warship", "U-boat", "Landing craft"):
+            if fit.mill.sink == eng.SEA and d["kind"] not in ("Warship", "U-boat", "Landing craft", "Coastal fort"):
                 r["bad"].append("The turbine is cooled by sea water, so it only works at sea. Change how the used steam is cooled.")
                 r["ok"] = False
             if fit.mill.fire > 0.9 and d["kind"] in ("Tank", "Walker"):
@@ -344,14 +352,14 @@ def prices(d, r, base):
             usual = comp.gun_work(g.cal) * (g.barrel / 35) ** 0.35 if key == "gun" else comp.gun_work(g.cal)
             out.append((f"{n} × {g.name}" if n > 1 else g.name, g.work * n, min(SHARE[GUN] * base * (1 if key == "gun" else 0.4), usual * n)))
     if hasattr(fit.plate, "name"):
-        tonnes = max(0.0, r["parts"].get("Armour", 0)) / fit.plate.weight
+        tonnes = max(0.0, r.get("steel", r["parts"].get("Armour", 0))) / fit.plate.weight
         plain = min(SHARE[PLATE] * base, comp.WORK_TONNE * tonnes)
         if plain:
             out.append((fit.plate.name, plain * fit.plate.work * fit.plate.weight, plain))
     if hasattr(fit.gear, "name"):
         out.append((fit.gear.name, SHARE[GEAR] * base * fit.gear.work, SHARE[GEAR] * base))
     if fit.radio:
-        usual = 4.5 if k not in ("Warship", "U-boat", "Airship") else 55
+        usual = 4.5 if k not in ("Warship", "U-boat", "Airship", *FORTS) else 55
         out.append((fit.radio.name, fit.radio.work, min(SHARE[RADIO] * base, usual)))
     return out
 

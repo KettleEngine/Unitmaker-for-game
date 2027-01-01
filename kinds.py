@@ -8,6 +8,7 @@ import aircraft
 import artillery
 import ship_draw
 import industry
+import forts
 import munitions
 import parts
 import research
@@ -89,7 +90,8 @@ def air_card(d, r):
 pick = lambda kind: {k: v for k, v in ship.PRESETS.items() if v["kind"] == kind}
 for _k, _v in {"Warship": (ship.WARSHIP, pick("Warship"), SHIP_TABS), "Airship": (ship.AIRSHIP, pick("Airship"), AIR_TABS), "U-boat": (submarine.DEFAULT, submarine.PRESETS, submarine.TABS), "Helicopter": (vehicles.HELI, vehicles.HELI_PRESETS, vehicles.HELI_TABS),
                "Tank": (tank.DEFAULT, tank.PRESETS, tank.TABS), "Walker": (walker.DEFAULT, walker.PRESETS, walker.TABS), "Strider": (strider.DEFAULT, strider.PRESETS, strider.TABS), "Troop carrier": (vehicles.TROOP, vehicles.TROOP_PRESETS, vehicles.TROOP_TABS),
-               "Landing craft": (vehicles.CRAFT, vehicles.CRAFT_PRESETS, vehicles.CRAFT_TABS), "Rocket launcher": (rockets.LAUNCHER, rockets.LAUNCHER_PRESETS, rockets.LAUNCHER_TABS)}.items():
+               "Landing craft": (vehicles.CRAFT, vehicles.CRAFT_PRESETS, vehicles.CRAFT_TABS), "Rocket launcher": (rockets.LAUNCHER, rockets.LAUNCHER_PRESETS, rockets.LAUNCHER_TABS),
+               "Fort": (forts.LAND, forts.LAND_PRESETS, forts.LAND_TABS), "Coastal fort": (forts.COAST, forts.COAST_PRESETS, forts.COAST_TABS)}.items():
     parts.equip(_k, *_v)
 industry.parts_of = parts.prices
 with_parts = lambda card: lambda d, r: card(d, r) + parts.lines(d, r)  # names the engine, gun and so on that are fitted
@@ -113,6 +115,8 @@ KINDS = {
     "Missile": SimpleNamespace(DEFAULT=rockets.MISSILE, PRESETS=rockets.MISSILE_PRESETS, TABS=rockets.MISSILE_TABS, calc=rockets.missile_calc, stats=rockets.missile_stats, card=rockets.missile_card, views=rockets.missile_views, service="army", stack=False, good="Ready to launch"),
     "Artillery": SimpleNamespace(DEFAULT=artillery.DEFAULT, PRESETS=artillery.PRESETS, TABS=artillery.TABS, calc=artillery.calc, stats=artillery.stats, card=artillery.card, views=artillery.views,
         service="army", stack=False, good="Ready to fire"),
+    "Fort": SimpleNamespace(DEFAULT=forts.LAND, PRESETS=forts.LAND_PRESETS, TABS=forts.LAND_TABS, calc=forts.calc, stats=forts.stats, card=forts.card, views=forts.views, service="army", stack=False, good="It stands"),
+    "Coastal fort": SimpleNamespace(DEFAULT=forts.COAST, PRESETS=forts.COAST_PRESETS, TABS=forts.COAST_TABS, calc=forts.calc, stats=forts.stats, card=forts.card, views=forts.views, service="army", stack=False, good="It stands"),
     "Small arm": SimpleNamespace(DEFAULT=arms.GUN, PRESETS=arms.GUN_PRESETS, TABS=arms.GUN_TABS, calc=arms.gun_calc, stats=arms.gun_stats, card=arms.gun_card, views=arms.gun_views, service="army", stack=False, good="It works"),
     "Grenade": SimpleNamespace(DEFAULT=arms.GRENADE, PRESETS=arms.GRENADE_PRESETS, TABS=arms.GRENADE_TABS, calc=arms.grenade_calc, stats=arms.grenade_stats, card=arms.grenade_card, views=arms.grenade_views, service="army", stack=False, good="It works"),
     "Flamethrower": SimpleNamespace(DEFAULT=arms.FLAME, PRESETS=arms.FLAME_PRESETS, TABS=arms.FLAME_TABS, calc=arms.flame_calc, stats=arms.flame_stats, card=arms.flame_card, views=arms.flame_views, service="army", stack=False, good="It works"),
@@ -127,8 +131,9 @@ for _k, (_d, _p, _t, _c, _s, _l, _w, _g) in parts.SPECS.items():
     KINDS[_k] = SimpleNamespace(DEFAULT=_d, PRESETS=_p, TABS=_t, calc=_c, stats=_s, card=_l, views=_w, service="army", stack=_k == "Suspension", good=_g)
 WEAPONS = ("Artillery", "Small arm", "Grenade", "Flamethrower", "Anti-tank launcher", "Shell", "Bomb", "Torpedo")  # named like "Olive 98", and only the weapon itself can be enchanted
 MAGIC_WEAPON = [("m_guns", "Enchanted (flies straighter, hits twice as hard)")]
+MAGIC_FORT = [("m_engine", "Enchanted generators (twice the power)"), ("m_guns", "Enchanted guns (hit twice as hard)"), ("m_armour", "Enchanted walls (much tougher)")]
 MAGIC_TORP = [("m_guns", "Enchanted warhead (steers itself, hits harder)"), ("m_engine", "Enchanted engine (half the weight)")]
-CONTROLS = {k: dict(v.TABS) if k in parts.PARTS else {**v.TABS, "Magic": MAGIC_TORP if k == "Torpedo" else MAGIC_WEAPON if k in WEAPONS else MAGIC} for k, v in KINDS.items()}
+CONTROLS = {k: dict(v.TABS) if k in parts.PARTS else {**v.TABS, "Magic": MAGIC_TORP if k == "Torpedo" else MAGIC_FORT if k in parts.FORTS else MAGIC_WEAPON if k in WEAPONS else MAGIC} for k, v in KINDS.items()}
 
 
 PREFIXED = ("Warship", "U-boat", "Airship", "Landing craft")  # ships get their navy's prefix, like UNS
@@ -137,6 +142,8 @@ PREFIXED = ("Warship", "U-boat", "Airship", "Landing craft")  # ships get their 
 def make_name(kind, nation):
     if kind in WEAPONS + parts.PARTS or kind in ("Rocket launcher", "Missile"):
         return f"{random.choice(NATIONS[nation]['first'])} {random.choice([84, 88, 91, 95, 96, 98, 99, '00', '01'])}"
+    if kind in parts.FORTS:
+        return f"Fort {random_name(nation)}"
     return random_name(nation)
 
 

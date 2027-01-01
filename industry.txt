@@ -150,3 +150,8 @@ Scout Strider (under 45t) | 12,000/1 | strider-scout
 Line Strider (45–150t) | 40,000/1 | strider-line
 Heavy Strider (150–600t) | 250,000/1 | strider-heavy
 Battle Strider (600–2,500t) | 3,000,000/1 | strider-battle
+Pillbox | 1,000/5 | fort-pillbox
+Trench Strongpoint (200 soldiers) | 1,000/3 | fort-trench
+Bunker or Strongpoint | 1,000/1 | fort-bunker
+Artillery Fort | 6,000/1 | fort-guns
+Large Fortress | 30,000/1 | fort-big

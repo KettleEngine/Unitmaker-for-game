@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import aircraft
 import munitions
 from nations import NATIONS
-from parts import KEYS, guns_of, result
+from parts import FORTS, KEYS, guns_of, result
 
 HERE = Path(__file__).resolve().parent
 FILE = HERE / "research.json"
@@ -283,21 +283,30 @@ def troop_needs(d, r):
     yield d["night"], "Night Vision & Infrared Scopes"
 
 
+def fort_needs(d, r):
+    yield r["guns"] and d["gun"] >= 24, "Heavy Railway & Siege Guns"
+    yield d["aa"] > 16 or r["flak"], "Medium Flak & Dual-Purpose AA Guns"
+    yield r["flak"] and d["gun"] >= 7.5, "Heavy AA Guns & Proximity Fuses"
+    yield d["radar"], "Centimetric & Cavity Magnetron Radar"
+    yield d["night"], "Night Vision & Infrared Scopes"
+    yield d.get("hydro"), "Naval Minesweeping & Sonar (ASDIC)"
+
+
 def craft_needs(d, r):
     yield True, "Amphibious Landing Craft"
     yield d["rockets"], "Unguided Rocket Artillery"
 
 
-RULES = {**PART_RULES, "Rocket launcher": launcher_needs, "Missile": missile_needs, "Anti-tank launcher": handheld_needs, "Helicopter": heli_needs, "Troop carrier": troop_needs, "Landing craft": craft_needs, "Warship": ship_needs, "U-boat": boat_needs, "Aircraft": plane_needs, "Tank": tank_needs, "Walker": walker_needs, "Strider": strider_needs, "Artillery": gun_carriage_needs, "Small arm": small_needs, "Shell": ammo_needs, "Bomb": ammo_needs, "Torpedo": ammo_needs}
+RULES = {**PART_RULES, "Fort": fort_needs, "Coastal fort": fort_needs, "Rocket launcher": launcher_needs, "Missile": missile_needs, "Anti-tank launcher": handheld_needs, "Helicopter": heli_needs, "Troop carrier": troop_needs, "Landing craft": craft_needs, "Warship": ship_needs, "U-boat": boat_needs, "Aircraft": plane_needs, "Tank": tank_needs, "Walker": walker_needs, "Strider": strider_needs, "Artillery": gun_carriage_needs, "Small arm": small_needs, "Shell": ammo_needs, "Bomb": ammo_needs, "Torpedo": ammo_needs}
 MAKES = {  # what each tech gives you in the ship maker, shown in the Research window
     "High-Grade Alloy Steel & Welding": "Ships: welded hull. Tanks, walkers and striders: alloy steel armour.",
     "Civilian Nuclear Power Reactors": "Ships: uranium and spice reactors. Striders: uranium reactor.", "Atomic Bomb Program": "Bombs: the Atomic filling.", "Thermonuclear (Hydrogen) Bomb Program": "Bombs: the Hydrogen filling.",
     "Long-Range Strategic Recon": "Aircraft: metal camera planes that fly above 8,500 m.", "High-Altitude Spy Aircraft Recon": "Aircraft: jet camera planes that fly above 13,000 m.",
-    "Centimetric & Cavity Magnetron Radar": "Ships: radar.", "Airborne & Fire-Control Radar": "Aircraft: radar in the nose. Artillery: radar aiming.",
+    "Centimetric & Cavity Magnetron Radar": "Ships and forts: radar.", "Airborne & Fire-Control Radar": "Aircraft: radar in the nose. Artillery: radar aiming.",
     "Semi-Automatic Service Rifles": "Small arms: semi-automatic rifles.", "Selective-Fire Assault Rifles": "Small arms: assault rifles.", "Full-Power Battle Rifles & Universal Gear": "Small arms: full-power automatic rifles.",
-    "Night Vision & Infrared Scopes": "Small arms, tanks, walkers and striders: night vision.",
+    "Night Vision & Infrared Scopes": "Small arms, tanks, walkers, striders and forts: night vision.",
     "Pneumatic-Tired Towed Artillery": "Artillery: rubber tyres.", "Light Anti-Tank Guns (37mm)": "Long guns of 3 to 5 cm, towed or on a tank.", "Heavy Trench & Siege Mortars": "Artillery: mortars over 14 cm.",
-    "Medium Flak & Dual-Purpose AA Guns": "Artillery: anti-aircraft guns. Ships: main guns that aim at aircraft, or more than 16 anti-aircraft guns.", "Heavy Railway & Siege Guns": "Artillery: railway guns and siege howitzers.",
+    "Medium Flak & Dual-Purpose AA Guns": "Artillery: anti-aircraft guns. Ships: main guns that aim at aircraft, or more than 16 anti-aircraft guns. Forts: the same.", "Heavy Railway & Siege Guns": "Artillery: railway guns and siege howitzers. Forts: guns of 24 cm or more.",
     "Medium Anti-Tank Guns (50–75mm)": "Long guns of 5 to 8 cm, towed or on a tank.", "Self-Propelled Artillery & Assault Guns": "Tanks: gun carriers.",
     "Heavy High-Velocity AT Guns (88mm / 17-pdr)": "Long guns over 8 cm, towed or on a tank.", "Heavy AA Guns & Proximity Fuses": "Shells: the radar fuse. Artillery: anti-aircraft guns of 7.5 cm or more.", "Tactical Nuclear Artillery": "Shells: the Nuclear filling.",
     "Interwar Multi-Turret / Heavy Tanks": "Tanks: 22 tonnes or more, or several small turrets.", "Diesel Tank Engines & Improved Suspension": "Tanks: diesel engine.", "Infantry Tanks (Heavy Slow Armor)": "Tanks: slow ones with 50 mm or more in front.",
@@ -308,7 +317,7 @@ MAKES = {  # what each tech gives you in the ship maker, shown in the Research w
     "High-Octane Supercharged Engines": "Aircraft: superchargers.", "Twin-Engine Medium Bombers": "Aircraft: bombers with 2 or 3 engines.", "Dive Bombers": "Aircraft: dive brakes.", "Monoplane Interceptors": "Aircraft: metal fighters faster than 400 km/h.",
     "Airborne Paratrooper Transports": "Aircraft: metal transport planes with parachutes.", "Heavy Four-Engine Strategic Bombers": "Aircraft: bombers with 4 or more engines.", "High-Altitude Escort Fighters": "Aircraft: drop tanks.", "Turbojet Fighters": "Aircraft: jet engines.",
     "Swept-Wing Transonic Jet Fighters": "Aircraft: swept-back wings.", "Strategic Jet Bombers": "Aircraft: jets with 2 tonnes of bombs or more.", "Supersonic Fighters & Afterburners": "Aircraft: afterburners.",
-    "Naval Minesweeping & Sonar (ASDIC)": "Ships and U-boats: hydrophones and minesweeping gear.", "Improved Destroyers & Depth Charges": "Ships: depth charges.", "Ocean-Going Submarines": "U-boats: 350 tonnes or more.", "Heavy Cruisers (Treaty Cruisers)": "Ships: heavy cruisers.",
+    "Naval Minesweeping & Sonar (ASDIC)": "Ships, U-boats and coastal forts: hydrophones. Ships: minesweeping gear.", "Improved Destroyers & Depth Charges": "Ships: depth charges.", "Ocean-Going Submarines": "U-boats: 350 tonnes or more.", "Heavy Cruisers (Treaty Cruisers)": "Ships: heavy cruisers.",
     "Converted Aircraft Carriers": "Ships: flight decks.", "Fleet Destroyers": "Ships: destroyers of 1,900 tonnes or more, or with guns that aim at aircraft.", "Long-Range Fleet Submarines": "U-boats: over 1,300 tonnes.", "Fleet Aircraft Carriers": "Ships: carriers of 30,000 tonnes or more.",
     "Fast Battleships": "Ships: big guns at 28 knots or more.", "Radar-Guided Naval Fire Control": "Ships: radar gun control.", "Anti-Aircraft Escort Destroyers": "Ships: destroyers with 10 or more anti-aircraft guns and guns that aim at aircraft.",
     "Armored Flight Deck & Escort Carriers": "Ships: carriers with 75 mm or more on the deck, or an armoured hangar.", "Super-Heavy Battleships": "Ships: guns of 42 cm or more, or 58,000 tonnes.", "Acoustic Torpedoes & Snorkel Submarines": "U-boats: air mast. Torpedoes: ones that listen for propellers.",
@@ -329,6 +338,8 @@ def carries(d, r):
         out += [("Aircraft", s.name) for s in r["air"].squads] + [("Bomb", b.name) for b, _ in r["air"].bombs] + [("Torpedo", d["airtorp"])] * bool(d["ntorp"])
     elif k == "U-boat":
         out = [("Shell", d["shell"]), ("Shell", d["shell2"])] * bool(r["nguns"]) + [("Torpedo", d["torp"])] * bool(r["tubes"])
+    elif k in FORTS:
+        out = [("Shell", d["shell"]), ("Shell", d["shell2"])] * bool(r["guns"]) + [("Shell", d["secshell"])] * bool(d["sec"]) + [("Torpedo", d.get("torp"))] * bool(d.get("tubes"))
     elif k == "Artillery" or k in ("Tank", "Walker", "Strider") and r["cannons"]:
         out = [("Shell", d["shell"]), ("Shell", d["shell2"])]
     elif k in ("Aircraft", "Airship"):

@@ -11,7 +11,7 @@ LOW = {"Landing speed", "Crash dive", "Tightest turn", "Time to set up", "Time t
        "Work to build", "Enchanting it", "Time to run 2 km", "Weapon weight", "With ammunition", "Weight per person", "Total carried", "Earliest year"}  # less is better here
 PLAIN = {"Displacement", "Crew", "Weight", "Weight ready to fire", "Weight in the air", "Weight, loaded", "Weight at launch", "Total lift", "Size", "Main guns", "Balance", "Belt stops own shells", "Gas volume", "Wing area", "Speed limited by",
          "Crosses rivers", "Weapons", "Guns", "Carries", "Crew and passengers", "Crew and soldiers", "Rockets in a salvo", "One rocket", "One round", "Length", "Fuse", "Lasts for", "Goes off if dropped", "Filling", "Trail in the water",
-         "Moving speed", "Pressure", "Falls for", "Surfaced / submerged", "One step", "Heat"}  # neither is better, or it depends
+         "Moving speed", "Pressure", "Falls for", "Surfaced / submerged", "One step", "Heat", "Where it stands"}  # neither is better, or it depends
 RANKS = [["Nothing", "Rifles", "Heavy MGs", "Light cannon", "Field guns", "Nearly anything", "Most big guns"], ["Light", "Mild", "Hard", "Brutal"], ["None", "A week or less"]]
 UNITS = {"km": 1000, "m": 1, "cm": 0.01, "mm": 0.001, "t": 1000, "kg": 1, "g": 0.001, "seconds": 1, "second": 1, "minutes": 60, "minute": 60, "hours": 3600, "weeks": 604800, "months": 2.63e6, "years": 3.156e7}
 

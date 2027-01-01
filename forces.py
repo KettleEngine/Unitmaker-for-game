@@ -8,6 +8,7 @@ import raster
 import research
 import share
 from common import facts, file_name, price, read_raw, time_text, weight
+from parts import FORTS
 from kinds import KINDS, NATIONS, calculate, corner_flag, bounds, layout
 
 FOLDER = Path(__file__).resolve().parent / "forces"
@@ -21,6 +22,8 @@ def new(nation, name="New force"):
 
 def sort(force):
     """What to call it: a fleet, an army, an air force or a mix."""
+    if force["units"] and all(d["kind"] in FORTS for d, _ in force["units"]):
+        return "Defence line"
     kinds = {KINDS[d["kind"]].service for d, _ in force["units"]}
     return SORTS[kinds.pop()] if len(kinds) == 1 else "Combined force" if kinds else "Empty force"
 

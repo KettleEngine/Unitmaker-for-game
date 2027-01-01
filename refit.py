@@ -3,9 +3,9 @@ import research
 from common import LOOSE, facts
 from kinds import CONTROLS, KINDS, calculate
 
-FIXED = {"length", "beam", "width", "draught", "fullness", "span", "chord", "long", "wide", "height", "high", "legs", "rigid", "wings", "frame", "layout", "shape", "drive", "bow", "rotors", "rotor", "depth"}  # the bones, which a refit can't change
+FIXED = {"length", "beam", "width", "draught", "fullness", "span", "chord", "long", "wide", "height", "high", "legs", "rigid", "wings", "frame", "layout", "shape", "drive", "bow", "rotors", "rotor", "depth", "site", "plan", "down", "wall"}  # the bones, which a refit can't change
 SMALL = ("Small arm", "Grenade", "Flamethrower", "Anti-tank launcher", *LOOSE)
-SHARE = {"Hull": 0.5, "Body": 0.4, "Engines": 0.28, "Engine": 0.28, "Engine and rotors": 0.4, "Armour": 0.3, "Guns": 0.25, "Weapons": 0.2, "Turrets": 0.15, "Ammo": 0.02, "Extras": 0.08, "Tech": 0.12, "Magic": 0}  # of the work, if everything on the tab changes
+SHARE = {"Hull": 0.5, "Body": 0.4, "Engines": 0.28, "Engine": 0.28, "Engine and rotors": 0.4, "Armour": 0.3, "Guns": 0.25, "Weapons": 0.2, "Turrets": 0.15, "Ammo": 0.02, "Extras": 0.08, "Tech": 0.12, "Magic": 0, "Site": 0.35, "Walls": 0.4, "Defences": 0.12, "Coast": 0.15, "Garrison": 0.12}  # of the work, if everything on the tab changes
 KEEP = 12  # versions a design remembers
 
 

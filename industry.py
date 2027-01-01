@@ -151,6 +151,7 @@ MATCH = {
     "U-boat": lambda d, r: ["submarine-nuclear" if d["nuclear"] else "submarine"], "Airship": lambda d, r: ["zeppelin" if d["rigid"] else "blimp"], "Helicopter": lambda d, r: ["helicopter"],
     "Walker": lambda d, r: [step(r.get("like", r["total"]), (12, "walker-light"), (28, "walker-medium"), "walker-heavy")], "Strider": lambda d, r: [step(r.get("like", r["total"]), *STRIDERS)],
     "Landing craft": lambda d, r: [step(r["capacity"], (150, "craft-small"), (1500, "craft-tank"), "craft-ship")], "Torpedo": lambda d, r: ["torpedo"], "Flamethrower": lambda d, r: ["flamethrower"],
+    **{k: (lambda d, r: [r["batteries"][0]] * r["batteries"][1]) for k in ("Fort", "Coastal fort")},
     "Grenade": lambda d, r: ["at-grenade" if d["fill"] == "Anti-tank" else "grenade"],
     "Anti-tank launcher": lambda d, r: [{"One-shot anti-tank launcher": "at-oneshot", "Anti-tank missile": "at-missile", "Recoilless gun": "at-rifle"}.get(r["type"], "at-launcher")],
 }

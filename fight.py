@@ -6,12 +6,13 @@ import math
 import random
 from types import SimpleNamespace
 
+import forts
 import munitions as ammo
 import strider
 from common import facts
 from kinds import calculate
 
-FIGHTERS = ["Warship", "U-boat", "Airship", "Aircraft", "Helicopter", "Tank", "Walker", "Strider", "Troop carrier", "Landing craft", "Rocket launcher", "Missile", "Artillery", "Small arm", "Grenade", "Flamethrower", "Anti-tank launcher"]
+FIGHTERS = ["Warship", "U-boat", "Airship", "Aircraft", "Helicopter", "Tank", "Walker", "Strider", "Troop carrier", "Landing craft", "Rocket launcher", "Missile", "Artillery", "Small arm", "Grenade", "Flamethrower", "Anti-tank launcher", "Fort", "Coastal fort"]
 SEA, UNDER, AIR, LAND = "sea", "under", "air", "land"
 SKIES = {"Clear day": (40, 6, 1.0, 1.0), "Rain": (14, 3, 0.85, 0.8), "Fog": (3, 0.4, 0.9, 0.3), "Night": (8, 0.8, 0.8, 0.4), "Storm": (14, 2, 0.55, 0.2)}  # how far you see at sea, on land, aim, planes
 MAN = 0.012  # the life of one soldier
@@ -59,7 +60,7 @@ def profile(d, r=None):
     """What a design is worth in a fight."""
     r = r or calculate(d)
     f, k, w = facts(d, r), d["kind"], []
-    p = SimpleNamespace(d=d, name=d["name"], kind=k, where=LAND, life=1.0, front=0.0, side=0.0, big=3.0, speed=(f.kmh or 0) * 0.6, soft=False, radar=False, night=d.get("night", False), hears=False, agile=1.0, cost=max(0.0005, f.worth), crew=f.crew, air=[], armoured=False, hide=0)
+    p = SimpleNamespace(d=d, name=d["name"], kind=k, where=LAND, life=1.0, front=0.0, side=0.0, big=3.0, speed=(f.kmh or 0) * 0.6, soft=False, radar=False, night=d.get("night", False), hears=False, agile=1.0, cost=max(0.0005, f.worth), crew=f.crew, air=[], armoured=False, hide=0, fixed=False, dodge=1.0, sees=99, lit=0, roof=0.0)
     t = f.tonnes
     if k == "Warship":
         fx, aim = ammo.shells(d), 1.0
@@ -196,6 +197,8 @@ def profile(d, r=None):
         p.life, p.soft, p.speed, p.hide = (0.5 * t**0.62 + 0.3) * (1 + d["shield"] / 12), True, 0.5, 1.0 if t < 1.2 else 2.0
         aa = d["elev"] >= 70 and d["barrel"] >= 40
         w.append(weapon(f"{d['cal']:g} cm shells", "shells", {LAND, SEA} | ({AIR} if aa else set()), r["reach"], r["rate"], bang(r["shell"]) * 1.1, pen=r["pen"], blast=r["blast"], err=r["error"], wobble=1.1, chance=0.012, flat=d["barrel"] >= 25))
+    elif k in forts.FORTS:
+        fort_profile(d, r, p, w)
     else:  # people
         dug = 3 if k == "Small arm" and d["crew"] > 1 or d.get("shield") else 1  # a team picks a good spot and lies low
         p.life, p.soft, p.speed, p.big, p.hide = MAN * max(1, d["crew"] if "crew" in d else 1) * dug, True, 4 if t < 0.05 else 2, 0.5, 0.5
@@ -214,6 +217,53 @@ def profile(d, r=None):
         p.life *= 2.5
     p.weapons = w
     return p
+
+
+def fort_profile(d, r, p, w):
+    """A fort can't move, but it's hard to hit and harder to break. Its guns are steadier than a ship's."""
+    p.fixed, p.life, p.big, p.speed, p.armoured = True, 0.9 * max(20, r["tonnes"]) ** 0.62 * r["tough"], math.sqrt(d["long"] * d["wide"]) / 2, 0, True
+    p.front, p.side, p.roof, p.dodge, p.sees = r["front"], r["lid"] * 110, r["lid"], r["dodge"], r["sees"]
+    p.radar, p.hears, coast = d["radar"], d.get("hydro", False), d["kind"] == "Coastal fort"
+    p.lit = 3 + 1.2 * d["lights"] ** 0.5 if coast and d["lights"] else 0
+    n, blind = r["guns"] * r["bears"], 0.35 if d["mount"] == forts.CASEMATE and not coast else 1  # a slit in the wall only points one way
+    held = 1 + 0.06 * d["wire"] + 0.02 * d["ditch"] + 0.15 * d["teeth"]  # anyone stuck in front of it is shot at for longer
+    fx = ammo.shells(d)
+    if n and coast:
+        g = naval_guns(n, d["gun"], f"{d['gun']:g} cm gun{'s' * (r['guns'] > 1)}", r["far"], r["pen10"], fx, 1.5 * r["aim"])
+        g.rate *= r["rof"] / max(0.1, forts.fire_rate(d["gun"]))
+        w.append(g)
+    elif n:
+        kg = r["shell"]
+        w.append(weapon(f"{d['gun']:g} cm gun{'s' * (r['guns'] > 1)}", "shells", {LAND, SEA}, max(0.5, r["far"]), n * r["rof"] * (0.5 + 0.5 * blind), bang(kg) * 1.1 * min(1.6, fx.blast) ** 0.5, pen=r["pen"], blast=r["blast"], err=r["error"], wobble=1.0, chance=0.01, flat=d["barrel"] >= 25))
+    if d["sec"]:
+        sfx, kg = ammo.shells(d, "secshell", None), 0.0159 * d["seccal"] ** 3
+        if coast:
+            w.append(naval_guns(d["sec"] * r["bears"], d["seccal"], f"{d['seccal']:g} cm guns", r["far2"], 5.6 * d["seccal"] * sfx.pen, sfx, 1.3 * r["aim"]))
+        else:
+            w.append(tank_gun(d["sec"] * r["bears"], d["seccal"], ammo_punch(d["seccal"]) * sfx.pen, min(3.0, r["far2"]), sfx, True, label=f"{d['seccal']:g} cm guns"))
+    flak = d["aa"] + 3 * r["flak"]
+    if flak:
+        w.append(weapon("anti-aircraft guns", "flak", {AIR}, 3.5 if not r["flak"] else 5.0, 60 * flak, 0.56, chance=0.0016 * (1.7 if d["radar"] else 1.25 if d["plot"] else 1)))
+    if d["mgs"]:
+        w.append(mgs(d["mgs"] * r["bears"] * held, reach=1.0, bullets=ammo.BULLETS[d["bullets"]], hits=(LAND, AIR)))
+    if d["mortars"]:
+        w.append(weapon("mortars", "area", {LAND}, 2.5, 10 * d["mortars"], bang(4) * held, blast=ammo.blast(4), err=35, pen=6))
+    if d["flame"]:
+        w.append(weapon("flamethrowers", "flame", {LAND}, 0.06, 12 * d["flame"], 0.6, blast=6))
+    if d["garrison"]:
+        w.append(weapon("garrison's rifles", "bullets", {LAND}, 0.5, 10 * d["garrison"] * held, 0.0136, pen=7, spread=0.03, many=True))
+    if d["mines"]:
+        w.append(weapon("landmines", "charges", {LAND}, 0.12, d["mines"] / 40, 6.0, rounds=d["mines"], chance=0.06, many=True))
+    if not coast:
+        return
+    if d["tubes"]:
+        w.append(torps(ammo.torpedo(d), 3 * d["tubes"], d["tubes"] / 8))
+    if d["seamines"]:
+        w.append(weapon("sea mines", "charges", {SEA, UNDER}, 2.5, d["seamines"] / 30, 40, rounds=d["seamines"], chance=0.035 * (1.6 if d["boom"] and d["site"] == forts.HARBOUR else 1), many=True))
+
+
+def ammo_punch(cal):
+    return forts.punch(cal, 720)
 
 
 def group(p, n, side):
@@ -240,7 +290,7 @@ def shot(w, a, b, alive, dist, sky, seen=True):
     """(chance to hit, damage if it goes through, damage if it doesn't, chance that it goes through) for one shot from a at b."""
     if b.where not in w.hits or dist > w.reach * 1.02 or w.rate <= 0:
         return None
-    if b.where == UNDER and not seen and not a.hears and w.how != "torpedo":
+    if b.where == UNDER and not seen and not a.hears and w.how != "torpedo" and w.label != "sea mines":
         return None
     see_sea, see_land, aim, flying = SKIES[sky]
     see = see_land if LAND in (a.where, b.where) and SEA not in (a.where, b.where) else see_sea
@@ -250,14 +300,22 @@ def shot(w, a, b, alive, dist, sky, seen=True):
         see = max(see, 30)
     if a.night and sky == "Night":
         see *= 2.5
+    if a.fixed:
+        if sky == "Night" and b.where != LAND:
+            see = max(see, a.lit)
+        see = min(see, a.sees)
     if dist > see * 1.03:
-        if w.how not in ("area", "shells"):
+        if w.how not in ("area", "shells") and not (b.fixed and w.how == "naval"):  # everyone knows where a fort is
             return None
         aim *= 0.4  # firing at the map
     if a.where == AIR:
         aim *= flying
     elif b.where == AIR and not a.radar:
         aim *= (1 + flying) / 2
+    if b.fixed and w.how == "charges":  # a fort doesn't walk into a minefield
+        return None
+    if b.fixed and w.how == "bullets" and dist <= 0.05 and not a.fixed and (a.soft or w.label == "soldiers aboard"):
+        return 0.05 * aim, 0.04, 0, 1.0  # soldiers storming the doors and slits with charges
     area = lambda err, size: 1 - math.exp(-size * size / (2 * err * err))
     arm = b.front
     if w.how == "flak":
@@ -295,7 +353,7 @@ def shot(w, a, b, alive, dist, sky, seen=True):
         c = 0.6
     else:  # rockets and grenades, spread over an area
         c = area(3 + w.err * (0.4 + 0.6 * dist / w.reach), b.big + 0.15 * w.blast)
-    dmg = w.dmg
+    dmg, c = w.dmg, c * b.dodge
     if w.blast > 300:  # an atomic weapon doesn't need to hit
         return min(0.95, area(max(50.0, w.err or 100), w.blast)), 0.7 * b.life * max(1, alive), 0, 1.0
     if b.soft and w.blast and w.how not in ("bullets",):
@@ -316,7 +374,7 @@ def shot(w, a, b, alive, dist, sky, seen=True):
             pen = w.pen * min(1.5, (10 / max(2, dist)) ** 0.35)
             arm = b.front if dist < 15 else b.front * 0.6 + b.side * 0.6 if b.where == SEA else b.front
         elif w.how == "bombs":
-            pen, arm = w.pen, b.side if b.where == SEA else b.side * 0.4
+            pen, arm = (w.pen, b.side if b.where == SEA else b.side * 0.4) if not b.fixed else (100 * forts.through_concrete(w.pen), 100 * b.roof)
         else:
             pen = w.pen if w.heat or w.how in ("area", "missile") else w.pen * math.exp(-0.25 * max(0, dist - 0.5))
             arm = 0.7 * b.front + 0.3 * b.side
@@ -326,11 +384,15 @@ def shot(w, a, b, alive, dist, sky, seen=True):
             go = lambda armour: 1 / (1 + math.exp(-11 * (pen / max(1, armour) - 1)))
             through = 0.7 * go(b.front) + 0.3 * go(b.side) if b.where == LAND and w.how != "bombs" else go(arm)
             through = max(through, 0.0) if pen > 0.3 * arm else 0.0
-    if b.where == LAND and w.how in ("direct", "shells", "naval", "area", "missile"):
+            if b.fixed and w.how == "flame":  # through the slits
+                through = 0.4
+    if b.where == LAND and w.how in ("direct", "shells", "naval", "area", "missile") and not b.fixed:
         dmg *= 6
     if w.how == "bullets" and b.where == LAND and not b.soft:
         dmg *= 2
     weak = 0 if w.how in ("bullets", "dogfight", "turret") else dmg * (0.25 if b.where == SEA else 0.02 if w.heat else 0.05)
+    if b.fixed and w.how not in ("bullets", "dogfight", "turret", "flame", "torpedo"):
+        weak = 0.06 * dmg * min(1, pen / max(1, arm)) ** 1.5  # small shells hardly chip it
     return min(0.95, c * aim), dmg, weak, through
 
 
@@ -354,7 +416,10 @@ def usual_start(sides):
     best = 0.3
     for g in sides[0] + sides[1]:
         foes = sides[1 - g.side]
-        if g.p.where in (SEA, UNDER):
+        if g.p.fixed:
+            sea = any(f.p.where == SEA for f in foes)
+            best = max(best, min(25 if sea else 6, 0.95 * max((w.reach for s in (g, *foes) for w in s.p.weapons if (sea or w.how != "naval") and (s is not g or w.hits & {f.p.where for f in foes})), default=1)))
+        elif g.p.where in (SEA, UNDER):
             best = max(best, 100 if carrier(g) else 20 if any(f.p.where == SEA for f in foes) and g.p.where == SEA else 4)
         elif g.p.where == AIR:
             best = max(best, 5)

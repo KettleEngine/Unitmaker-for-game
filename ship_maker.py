@@ -60,7 +60,7 @@ from share_menu import ShareMenu
 SAVES = Path(__file__).resolve().parent / "designs"
 PAPER, PANEL, INK, SOFT = "#EFE7D3", "#F8F4E9", "#1B1B1B", "#5A5344"
 GOOD, WARN, BAD = "#3E6B2F", "#8A5A00", "#A32D2D"
-COLOURS = {"Hull and fittings": "#7C838B", "Frame and skin": "#7C838B", "Engines": "#B5472F", "Fuel": "#2A2D31", "Armour": "#1F4E79",
+COLOURS = {"Guns": "#7C838B", "Small guns": "#5FA8A0", "Quarters": "#4E6B3A", "Shells": "#D9A441", "Stores": "#8B5E34", "Power": "#B5472F", "Command": "#1F4E79", "Hull and fittings": "#7C838B", "Frame and skin": "#7C838B", "Engines": "#B5472F", "Fuel": "#2A2D31", "Armour": "#1F4E79",
            "Guns and ammo": "#D9A441", "Bombs and guns": "#D9A441", "Aircraft": "#4E6B3A", "Crew and fighters": "#4E6B3A",
            "Batteries": "#5FA8A0", "Weapons": "#D9A441", "Tech": "#8B5E83", "Mines and tech": "#8B5E83", "Crew and armour": "#1F4E79", "Frame and wings": "#7C838B",
            "Barrel": "#7C838B", "Carriage": "#4E6B3A", "Shield": "#1F4E79", "Ammunition": "#D9A441", "Action": "#B5472F", "Stock": "#8B5E34", "Stand": "#1F4E79", "Casing": "#7C838B", "Filling": "#B5472F",
@@ -130,7 +130,7 @@ class App(tk.Tk):
         head.pack(fill="x", pady=(0, 8))
         self.name, self.nation = tk.StringVar(), tk.StringVar()
         ttk.Label(head, text="Build a").grid(row=0, column=0, sticky="w")
-        self.kind = ttk.Combobox(head, values=list(KINDS), state="readonly", height=22)
+        self.kind = ttk.Combobox(head, values=list(KINDS), state="readonly", height=28)
         self.kind.grid(row=0, column=1, columnspan=2, padx=(6, 0), pady=2, sticky="ew")
         self.kind.bind("<<ComboboxSelected>>", self.use_kind)
         ttk.Label(head, text="Start from").grid(row=1, column=0, sticky="w")

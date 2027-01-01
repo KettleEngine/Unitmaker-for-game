@@ -8,7 +8,7 @@ import munitions
 import share
 from kinds import CONTROLS, KINDS
 from munitions import clean
-from parts import PARTS, far
+from parts import FORTS, PARTS, far
 
 LOOSE = ("Shell", "Bomb", "Torpedo", *PARTS)  # things that go into something else, so they have no crew and go nowhere
 
@@ -75,6 +75,8 @@ def moves(d, r):
         return {"Fixed launch pad": 0, "Towed launcher": 30, "Truck launcher": 60, "Armoured tracks": 45}[d["base"]], None
     if k == "Artillery":
         return r["road"], None
+    if k in FORTS:
+        return None, None
     return (None if k in LOOSE else 5), None
 
 
@@ -82,9 +84,9 @@ def facts(d, r):
     """The numbers every design has, whatever kind it is: tonnes, crew, kmh, reach (km), fuel (t), work (worker-weeks to build one), magic (to enchant it), and cost (both together)."""
     k = d["kind"]
     kilos = k in ("Aircraft", "Helicopter", "Small arm", "Grenade", "Flamethrower", "Anti-tank launcher", *LOOSE)
-    tonnes = r["capacity"] if k in ("Warship", "U-boat") else r["gun"] if k == "Artillery" else r["total"]
+    tonnes = r["capacity"] if k in ("Warship", "U-boat") else r["gun"] if k == "Artillery" else r["tonnes"] if k in FORTS else r["total"]
     kmh, reach = moves(d, r)
-    fuel = d.get("fuel", 0) / (1 if k in ("Warship", "U-boat", "Airship", "Landing craft") else 1000)
+    fuel = d.get("fuel", 0) / (1 if k in ("Warship", "U-boat", "Airship", "Landing craft", *FORTS) else 1000)
     crew = 0 if k in LOOSE else r.get("crew", d.get("crew", 1))
     return SimpleNamespace(tonnes=tonnes / 1000 if kilos else tonnes, crew=crew, kmh=kmh, reach=reach, fuel=fuel, work=r["work"], magic=r["magic"], cost=r["cost"], worth=r["worth"], power=r["power"])
 
