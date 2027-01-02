@@ -6,6 +6,7 @@ from xml.sax.saxutils import escape
 import air_group
 import aircraft
 import artillery
+import boats
 import ship_draw
 import industry
 import forts
@@ -90,7 +91,7 @@ def air_card(d, r):
 pick = lambda kind: {k: v for k, v in ship.PRESETS.items() if v["kind"] == kind}
 for _k, _v in {"Warship": (ship.WARSHIP, pick("Warship"), SHIP_TABS), "Airship": (ship.AIRSHIP, pick("Airship"), AIR_TABS), "U-boat": (submarine.DEFAULT, submarine.PRESETS, submarine.TABS), "Helicopter": (vehicles.HELI, vehicles.HELI_PRESETS, vehicles.HELI_TABS),
                "Tank": (tank.DEFAULT, tank.PRESETS, tank.TABS), "Walker": (walker.DEFAULT, walker.PRESETS, walker.TABS), "Strider": (strider.DEFAULT, strider.PRESETS, strider.TABS), "Troop carrier": (vehicles.TROOP, vehicles.TROOP_PRESETS, vehicles.TROOP_TABS),
-               "Landing craft": (vehicles.CRAFT, vehicles.CRAFT_PRESETS, vehicles.CRAFT_TABS), "Rocket launcher": (rockets.LAUNCHER, rockets.LAUNCHER_PRESETS, rockets.LAUNCHER_TABS),
+               "Small boat": (boats.DEFAULT, boats.PRESETS, boats.TABS), "Landing craft": (vehicles.CRAFT, vehicles.CRAFT_PRESETS, vehicles.CRAFT_TABS), "Rocket launcher": (rockets.LAUNCHER, rockets.LAUNCHER_PRESETS, rockets.LAUNCHER_TABS),
                "Fort": (forts.LAND, forts.LAND_PRESETS, forts.LAND_TABS), "Coastal fort": (forts.COAST, forts.COAST_PRESETS, forts.COAST_TABS)}.items():
     parts.equip(_k, *_v)
 industry.parts_of = parts.prices
@@ -113,6 +114,7 @@ with_parts = lambda card: lambda d, r: card(d, r) + parts.lines(d, r)  # names t
 KINDS = {
     "Warship": SimpleNamespace(DEFAULT=ship.WARSHIP, PRESETS=pick("Warship"), TABS={**SHIP_TABS, **air_group.TABS}, calc=ship.warship, stats=ship_stats, card=ship_card, service="navy", stack=True, good="She floats",
         views=lambda d, r: [("Side", ship_draw.warship_side(d, r), True), ("From above", ship_draw.warship_top(d, r), False)]),
+    "Small boat": SimpleNamespace(DEFAULT=boats.DEFAULT, PRESETS=boats.PRESETS, TABS=boats.TABS, calc=boats.calc, stats=boats.stats, card=boats.card, views=boats.views, service="navy", stack=True, good="She floats"),
     "U-boat": SimpleNamespace(DEFAULT=submarine.DEFAULT, PRESETS=submarine.PRESETS, TABS=submarine.TABS, calc=submarine.calc, stats=submarine.stats, card=submarine.card, views=submarine.views,
         service="navy", stack=True, good="She dives, and comes back up"),
     "Airship": SimpleNamespace(DEFAULT=ship.AIRSHIP, PRESETS=pick("Airship"), TABS=AIR_TABS, calc=ship.airship, stats=air_stats, card=air_card, service="air", stack=False, good="It flies",
@@ -151,7 +153,7 @@ MAGIC_TORP = [("m_guns", "Enchanted warhead (steers itself, hits harder)"), ("m_
 CONTROLS = {k: dict(v.TABS) if k in parts.PARTS else {**v.TABS, "Magic": MAGIC_TORP if k == "Torpedo" else MAGIC_FORT if k in parts.FORTS else MAGIC_WEAPON if k in WEAPONS else MAGIC} for k, v in KINDS.items()}
 
 
-PREFIXED = ("Warship", "U-boat", "Airship", "Landing craft")  # ships get their navy's prefix, like UNS
+PREFIXED = ("Warship", "Small boat", "U-boat", "Airship", "Landing craft")  # ships get their navy's prefix, like UNS
 
 
 def make_name(kind, nation):

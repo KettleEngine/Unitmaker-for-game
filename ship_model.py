@@ -239,7 +239,7 @@ def warship(d):
     if L / B < 5:
         warn.append("Short and fat: she'll handle well but burn a lot of fuel.")
     if fr > 0.62 or adm <= 60:
-        warn.append("This hull is too short for that speed, so the engines are enormous.")
+        warn.append("This hull is too short for that speed, so the engines are enormous." + (" The Small boat class is made for this." if D < 500 else ""))
     if d["flightdeck"] and L < 120:
         bad.append("Too short for a flight deck. Aim for at least 120 m.")
     hold = L * B * 0.0008 + 0.5

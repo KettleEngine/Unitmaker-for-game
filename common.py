@@ -65,6 +65,8 @@ def moves(d, r):
     k = d["kind"]
     if k in ("Warship", "U-boat", "Airship"):
         return d["speed"] * 1.852, None if r["reach"] is None else r["reach"] * 1.852
+    if k == "Small boat":
+        return r["knots"] * 1.852, r["reach"]
     if k == "Landing craft":
         return d["speed"] * 1.852, r["reach"]
     if k in ("Aircraft", "Helicopter", "Tank", "Walker", "Strider", "Troop carrier"):
@@ -86,7 +88,7 @@ def facts(d, r):
     kilos = k in ("Aircraft", "Helicopter", "Small arm", "Grenade", "Flamethrower", "Anti-tank launcher", *LOOSE)
     tonnes = r["capacity"] if k in ("Warship", "U-boat") else r["gun"] if k == "Artillery" else r["tonnes"] if k in FORTS else r["total"]
     kmh, reach = moves(d, r)
-    fuel = d.get("fuel", 0) / (1 if k in ("Warship", "U-boat", "Airship", "Landing craft", *FORTS) else 1000)
+    fuel = d.get("fuel", 0) / (1 if k in ("Warship", "U-boat", "Airship", "Landing craft", "Small boat", *FORTS) else 1000)
     crew = 0 if k in LOOSE else r.get("crew", d.get("crew", 1))
     return SimpleNamespace(tonnes=tonnes / 1000 if kilos else tonnes, crew=crew, kmh=kmh, reach=reach, fuel=fuel, work=r["work"], magic=r["magic"], cost=r["cost"], worth=r["worth"], power=r["power"])
 

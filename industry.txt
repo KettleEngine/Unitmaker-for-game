@@ -142,6 +142,8 @@ Jet Fighter | 2,000/1 | jet
 Supersonic Fighter | 4,000/1 | supersonic
 Large Jet | 20,000/1 | jet-large
 Blimp | 37,500/1 | blimp
+Small Motor Boat / Launch | 1,000/1 | boat-small
+Motor Torpedo Boat / Motor Gunboat | 4,000/1 | boat-fast
 Landing Craft | 4,000/1 | craft-small
 Tank Landing Craft | 16,000/1 | craft-tank
 Landing Ship | 67,000/1 | craft-ship

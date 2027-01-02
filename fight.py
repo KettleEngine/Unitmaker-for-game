@@ -12,7 +12,7 @@ import strider
 from common import facts
 from kinds import calculate
 
-FIGHTERS = ["Warship", "U-boat", "Airship", "Aircraft", "Helicopter", "Tank", "Walker", "Strider", "Troop carrier", "Landing craft", "Rocket launcher", "Missile", "Artillery", "Small arm", "Grenade", "Flamethrower", "Anti-tank launcher", "Fort", "Coastal fort"]
+FIGHTERS = ["Warship", "Small boat", "U-boat", "Airship", "Aircraft", "Helicopter", "Tank", "Walker", "Strider", "Troop carrier", "Landing craft", "Rocket launcher", "Missile", "Artillery", "Small arm", "Grenade", "Flamethrower", "Anti-tank launcher", "Fort", "Coastal fort"]
 SEA, UNDER, AIR, LAND = "sea", "under", "air", "land"
 SKIES = {"Clear day": (40, 6, 1.0, 1.0), "Rain": (14, 3, 0.85, 0.8), "Fog": (3, 0.4, 0.9, 0.3), "Night": (8, 0.8, 0.8, 0.4), "Storm": (14, 2, 0.55, 0.2)}  # how far you see at sea, on land, aim, planes
 MAN = 0.012  # the life of one soldier
@@ -174,6 +174,29 @@ def profile(d, r=None):
             w.append(mgs(d["mgs"]))
         if d["seats"] and d["job"] == "Troops":
             w.append(weapon("soldiers aboard", "bullets", {LAND}, 0.45, 12 * d["seats"], 0.0136, pen=7, spread=0.02, many=True))
+    elif k == "Small boat":
+        fx = ammo.shells(d)
+        p.where, p.life, p.big, p.speed = SEA, 0.9 * t**0.62 * r["tough"] ** 0.3, math.sqrt(d["length"] * d["beam"]) / 2, f.kmh
+        p.front, p.side, p.radar, p.hears = max(d["belt"], d["armour"] * 0.5), 0, d["radar"], d["hydro"]
+        p.dodge = 1 / (1 + (r["knots"] / 45) ** 1.5 * 0.7)  # hard to hit when she's fast
+        if d["guns"]:
+            w.append(naval_guns(d["guns"], d["gun"], f"{d['gun']:g} cm gun{'s' * (d['guns'] > 1)}", r["far"], 5.6 * d["gun"] * fx.pen, fx, 0.6))
+        if d["cannon"]:
+            w.append(weapon("light cannon", "flak", {AIR, LAND, SEA}, 2.5, 50 * d["cannon"], 0.3, chance=0.004))
+        if d["mgs"]:
+            w.append(mgs(d["mgs"], bullets=ammo.BULLETS[d["bullets"]]))
+        if d["tubes"]:
+            fish = torps(ammo.torpedo(d), d["tubes"], d["tubes"] / 4)
+            fish.chance *= 0.7  # aimed by eye from a bouncing deck
+            w.append(fish)
+        if d["rockets"]:
+            w.append(weapon("rockets", "area", {LAND, SEA}, 4, d["rockets"] / 2, bang(20) * 1.3, blast=24, err=130, rounds=d["rockets"], pen=20))
+        if d["missiles"]:
+            w.append(weapon("guided missiles", "missile", {SEA}, 30, 2, 45, rounds=d["missiles"], chance=0.55 if d["radar"] else 0.15, pen=400))
+        if d["charges"]:
+            w.append(weapon("depth charges", "charges", {UNDER}, 0.5, 3, 22, rounds=d["charges"], chance=0.16 if d["hydro"] else 0.04))
+        if d["seats"] and not d["doctor"]:
+            w.append(weapon("soldiers aboard", "bullets", {LAND}, 0.45, 8 * d["seats"], 0.0136, pen=7, spread=0.02, many=True))
     elif k == "Landing craft":
         p.where, p.life, p.big, p.speed, p.front = SEA, t**0.62, math.sqrt(d["long"] * d["wide"]) / 2, f.kmh, d["armour"]
         if d["mgs"]:
@@ -511,6 +534,8 @@ def battle(sides, sky, start, dt, steps):
             foes = [f for f in sides[1 - g.side] if st[id(f)].life > 0 and not st[id(f)].back and (st[id(f)].seen or g.p.hears)]
             if not foes:
                 continue
+            if g.p.where != AIR:  # a scout plane overhead is no reason to stop short of the ship it came from
+                foes = [f for f in foes if f.p.where != AIR] or foes
             gap = min(max(0.0, start - q.ahead - st[id(f)].ahead) for f in foes)
             go = g.p.speed / 60 * dt
             armed = any(r is None or r >= 1 for r in q.rounds)

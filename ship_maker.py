@@ -64,7 +64,7 @@ SAVES = Path(__file__).resolve().parent / "designs"
 PAPER, PANEL, INK, SOFT = "#EFE7D3", "#F8F4E9", "#1B1B1B", "#5A5344"
 GOOD, WARN, BAD = "#3E6B2F", "#8A5A00", "#A32D2D"
 COLOURS = {"Guns": "#7C838B", "Small guns": "#5FA8A0", "Quarters": "#4E6B3A", "Shells": "#D9A441", "Stores": "#8B5E34", "Power": "#B5472F", "Command": "#1F4E79", "Hull and fittings": "#7C838B", "Frame and skin": "#7C838B", "Engines": "#B5472F", "Fuel": "#2A2D31", "Armour": "#1F4E79",
-           "Guns and ammo": "#D9A441", "Bombs and guns": "#D9A441", "Aircraft": "#4E6B3A", "Crew and fighters": "#4E6B3A",
+           "Guns and ammo": "#D9A441", "Bombs and guns": "#D9A441", "Aircraft": "#4E6B3A", "Torpedoes and mines": "#8C4B3A", "Crew and cargo": "#6E8B5A", "Crew and fighters": "#4E6B3A",
            "Batteries": "#5FA8A0", "Weapons": "#D9A441", "Tech": "#8B5E83", "Mines and tech": "#8B5E83", "Crew and armour": "#1F4E79", "Frame and wings": "#7C838B",
            "Barrel": "#7C838B", "Carriage": "#4E6B3A", "Shield": "#1F4E79", "Ammunition": "#D9A441", "Action": "#B5472F", "Stock": "#8B5E34", "Stand": "#1F4E79", "Casing": "#7C838B", "Filling": "#B5472F",
            "Tanks": "#7C838B", "Warhead": "#B5472F", "Cargo": "#8B5E34", "Hose and nozzle": "#1F4E79", "Body": "#7C838B", "Legs": "#4E6B3A", "Breech": "#D9A441", "Cradle": "#4E6B3A", "Plate": "#1F4E79", "Lining": "#8B5E34", "Springs": "#A9683B", "Wheels": "#4E6B3A", "Tracks": "#2A2D31", "Gears": "#D9A441", "Set": "#4E6B3A", "Aerial": "#D9A441",

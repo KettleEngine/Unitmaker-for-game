@@ -151,6 +151,7 @@ MATCH = {
     "Warship": ship, "Aircraft": plane, "Tank": tank, "Troop carrier": troops, "Artillery": big_gun, "Small arm": small, "Shell": shell, "Bomb": bomb, "Missile": missile, "Rocket launcher": rockets,
     "U-boat": lambda d, r: ["submarine-nuclear" if d["nuclear"] else "submarine"], "Airship": lambda d, r: ["zeppelin" if d["rigid"] else "blimp"], "Helicopter": lambda d, r: ["helicopter"],
     "Walker": lambda d, r: [step(r.get("like", r["total"]), (12, "walker-light"), (28, "walker-medium"), "walker-heavy")], "Strider": lambda d, r: [step(r.get("like", r["total"]), *STRIDERS)],
+    "Small boat": lambda d, r: [step(r["total"], (20, "boat-small"), (70, "boat-fast"), "torpedo-boat")],
     "Landing craft": lambda d, r: [step(r["capacity"], (150, "craft-small"), (1500, "craft-tank"), "craft-ship")], "Torpedo": lambda d, r: ["torpedo"], "Flamethrower": lambda d, r: ["flamethrower"],
     **{k: (lambda d, r: [r["sheet"]]) for k in ("Fort", "Coastal fort")},
     "Grenade": lambda d, r: ["at-grenade" if d["fill"] == "Anti-tank" else "grenade"],
@@ -190,6 +191,7 @@ CURVES = [
     [(270.5, "fort-pillbox"), (1863.22, "fort-bunker"), (32425.9, "fort-guns"), (180474, "fort-big")], [(921.352, "fort-trench")], [(1710.41, "coast-light"), (15043.8, "coast-medium"), (204480, "coast-heavy")],
 ]
 CURVE = {name: c for c in CURVES for _, name in c}
+BOATS = [(12.8, "boat-small"), (60.37, "boat-fast"), (118.8, "torpedo-boat")]  # a small boat has its own line up to the sheet's torpedo boat
 BORES = [(4, "at-rifle"), (9, "field-gun"), (15.5, "medium-gun"), (21, "siege-gun")]  # cm, for the gun of a self-propelled gun
 FLAT = ("Small arm", "Grenade", "Flamethrower", "Anti-tank launcher")  # one soldier's weapon costs what the sheet says
 FORTS = ("Fort", "Coastal fort")
@@ -225,7 +227,7 @@ def size(d, r):
 def grown(d, r, names):
     """The lines a design uses, with the work for a design of this size."""
     out = [line(n) if isinstance(n, str) else n for n in names]
-    curve = CURVE.get(out[0].id)
+    curve = BOATS if d["kind"] == "Small boat" else CURVE.get(out[0].id)
     if d["kind"] in FLAT or not curve:
         return out
     v, points = size(d, r), [(at, line(n).work) for at, n in curve]

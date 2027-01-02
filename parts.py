@@ -25,15 +25,15 @@ MOST = 12  # engines in one vehicle
 LAND, AIRBORNE = (eng.PETROL, eng.DIESEL, eng.GAS, eng.ROTOR, eng.BULB), (eng.PETROL, eng.DIESEL, eng.ROTOR)
 RUNS = {  # the types of engine that can drive each thing
     "Tank": LAND + (eng.STEAM,), "Troop carrier": LAND + (eng.STEAM,), "Walker": LAND + (eng.STEAM, eng.TURBINE), "Strider": tuple(t for t in eng.TYPES if t != eng.JET), "Aircraft": AIRBORNE + (eng.JET, eng.GAS), "Helicopter": AIRBORNE + (eng.GAS,),
-    "Warship": tuple(t for t in eng.TYPES if t != eng.JET), "U-boat": (eng.DIESEL, eng.PETROL, eng.BULB, eng.URANIUM, eng.SPICE), "Airship": AIRBORNE + (eng.GAS,), "Landing craft": LAND + (eng.STEAM, eng.TURBINE),
+    "Warship": tuple(t for t in eng.TYPES if t != eng.JET), "U-boat": (eng.DIESEL, eng.PETROL, eng.BULB, eng.URANIUM, eng.SPICE), "Airship": AIRBORNE + (eng.GAS,), "Landing craft": LAND + (eng.STEAM, eng.TURBINE), "Small boat": LAND + (eng.STEAM, eng.TURBINE),
     **{k: tuple(t for t in eng.TYPES if t != eng.JET) for k in FORTS}}
-START = {"Tank": "Tank petrol engine", "Troop carrier": "Truck petrol engine", "Walker": "Tank petrol engine", "Strider": "Strider turbine", "Aircraft": "V aircraft engine", "Helicopter": "Helicopter gas turbine", "Warship": "Ship oil turbine", "U-boat": "U-boat diesel engine", "Airship": "Airship diesel engine", "Landing craft": "Landing craft diesel engine", "Fort": "Tank diesel engine", "Coastal fort": "Tank diesel engine"}
-TAB = {"Warship": "Engines", "U-boat": "Engines", "Airship": "Engines", "Aircraft": "Engines", "Landing craft": "Engine", "Fort": "Garrison", "Coastal fort": "Garrison"}  # where the engine goes; "Engine" for the rest
+START = {"Tank": "Tank petrol engine", "Troop carrier": "Truck petrol engine", "Walker": "Tank petrol engine", "Strider": "Strider turbine", "Aircraft": "V aircraft engine", "Helicopter": "Helicopter gas turbine", "Warship": "Ship oil turbine", "U-boat": "U-boat diesel engine", "Airship": "Airship diesel engine", "Landing craft": "Landing craft diesel engine", "Small boat": "Landing craft diesel engine", "Fort": "Tank diesel engine", "Coastal fort": "Tank diesel engine"}
+TAB = {"Small boat": "Engines", "Warship": "Engines", "U-boat": "Engines", "Airship": "Engines", "Aircraft": "Engines", "Landing craft": "Engine", "Fort": "Garrison", "Coastal fort": "Garrison"}  # where the engine goes; "Engine" for the rest
 COUNTS = ("Tank", "Troop carrier", "Walker", "Strider", "Helicopter", *FORTS)  # you choose how many engines. A plane already has a number, and ships work out their own
-GUNS = {"Tank": ("Weapons", "gun"), "Walker": ("Weapons", "gun"), "Strider": ("Arms", "gun"), "Warship": ("Guns", "gun"), "U-boat": ("Weapons", "gun"), "Fort": ("Guns", "gun"), "Coastal fort": ("Guns", "gun")}
-PLATES = {"Tank": "Armour", "Troop carrier": "Armour", "Walker": "Body", "Strider": "Body", "Warship": "Armour", "Landing craft": "Weapons", "Fort": "Turrets", "Coastal fort": "Turrets"}
+GUNS = {"Tank": ("Weapons", "gun"), "Walker": ("Weapons", "gun"), "Strider": ("Arms", "gun"), "Warship": ("Guns", "gun"), "U-boat": ("Weapons", "gun"), "Small boat": ("Guns", "gun"), "Fort": ("Guns", "gun"), "Coastal fort": ("Guns", "gun")}
+PLATES = {"Tank": "Armour", "Troop carrier": "Armour", "Walker": "Body", "Strider": "Body", "Warship": "Armour", "Landing craft": "Weapons", "Small boat": "Armour", "Fort": "Turrets", "Coastal fort": "Turrets"}
 GEARS = {"Tank": "Hull", "Troop carrier": "Hull"}
-RADIO_KM = {"Tank": 10, "Troop carrier": 10, "Walker": 10, "Strider": 20, "Aircraft": 35, "Helicopter": 30, "Warship": 700, "U-boat": 500, "Airship": 400, "Landing craft": 60, "Rocket launcher": 10, "Fort": 120, "Coastal fort": 250}  # a standard set
+RADIO_KM = {"Tank": 10, "Troop carrier": 10, "Walker": 10, "Strider": 20, "Aircraft": 35, "Helicopter": 30, "Warship": 700, "U-boat": 500, "Airship": 400, "Landing craft": 60, "Small boat": 120, "Rocket launcher": 10, "Fort": 120, "Coastal fort": 250}  # a standard set
 
 
 # --- putting the menus into each vehicle -------------------------------------------------------------------------
@@ -174,6 +174,9 @@ def settle(d, fit):
             d["drive"] = "Uranium reactor" if t in eng.REACTORS else "Steam turbines and hydraulics" if t in eng.STEAMERS else "Diesel and electric motors" if t == eng.DIESEL else "Petrol and hydraulics"
         elif k == "Helicopter":
             d["engine"] = "Gas turbine" if t == eng.GAS else "Piston"
+        elif k == "Small boat":
+            d["hp"] = max(1, round(m.hp))
+            d["engine"] = "Gas turbine" if t == eng.GAS else "Steam" if t in eng.STEAMERS else "Petrol" if t in (eng.PETROL, eng.ROTOR) else "Diesel"
         elif k == "U-boat":
             d["nuclear"] = t in eng.REACTORS
         elif k == "Warship":
@@ -262,7 +265,7 @@ def install(calc):
             r["reach"] = ENDLESS
             if "hours_up" in r:
                 r["hours_up"] = ENDLESS
-        fit.n = fit.n or (d["engines"] if d["kind"] == "Aircraft" else d.get("mills", 1))
+        fit.n = fit.n or (d["engines"] if d["kind"] in ("Aircraft", "Small boat") else d.get("mills", 1))
         if fit.wrong:
             r["bad"][:0] = fit.wrong
             r["ok"] = False
@@ -288,7 +291,7 @@ def install(calc):
                 r["warn"].append("The reactor could melt down.")
             if fit.mill.refuel and fit.mill.refuel < 365:
                 r["warn"].append(f"The reactor needs fresh Nebulium every {fit.mill.refuel:.0f} days.")
-            if fit.mill.sink == eng.SEA and d["kind"] not in ("Warship", "U-boat", "Landing craft", "Coastal fort"):
+            if fit.mill.sink == eng.SEA and d["kind"] not in ("Warship", "U-boat", "Landing craft", "Small boat", "Coastal fort"):
                 r["bad"].append("The turbine is cooled by sea water, so it only works at sea. Change how the used steam is cooled.")
                 r["ok"] = False
             if fit.mill.fire > 0.9 and d["kind"] in ("Tank", "Walker"):
@@ -332,7 +335,7 @@ def usual_engine(d, hp):
         return 6000 + 3.2 * size_work(hp)
     if k == "Aircraft":
         return (0.5 if "jet" in d["power"] else 1.6 if "super" in d["power"] else 0.95) * size_work(hp)
-    return {"Helicopter": 1.0, "Airship": 1.2, "Warship": 0.9, "U-boat": 0.95, "Strider": 0.75}.get(k, 0.42) * size_work(hp)
+    return {"Helicopter": 1.0, "Airship": 1.2, "Warship": 0.9, "U-boat": 0.95, "Strider": 0.75, "Small boat": 0.6}.get(k, 0.42) * size_work(hp)
 
 
 def size_work(hp):
@@ -392,6 +395,8 @@ def start(ship, key, r):
             pool = ["Uranium ship reactor"] if ship["nuclear"] else ["U-boat diesel engine"]
         elif k == "Strider":
             pool = {"D": ["Tank diesel engine", "U-boat diesel engine"], "S": ["Strider turbine"], "P": ["Heavy tank petrol engine", "Supercharged aircraft engine"], "U": ["Uranium ship reactor"]}[ship["drive"][0]]
+        elif k == "Small boat":
+            pool = {"Petrol": ["Truck petrol engine", "Heavy tank petrol engine", "Supercharged aircraft engine"], "Diesel": ["Landing craft diesel engine", "Airship diesel engine", "U-boat diesel engine"], "Steam": ["Small steam engine", "Light ship turbine"]}.get(ship["engine"], ["Helicopter gas turbine"])
         elif k == "Walker":
             pool = ["Small steam engine"] if ship["drive"].startswith("Steam") else ["Tank petrol engine", "Heavy tank petrol engine"]
         else:
