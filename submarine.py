@@ -61,7 +61,8 @@ def calc(d):
         engines = kit.count_engines(d, f * (max(hp, ehp) if d["nuclear"] else hp), bad, 4) * mill.t * (0.75 if d["nuclear"] else 1.25) + (20 if d["nuclear"] else f * 0.030 * ehp)
     tubes = d["bow"] + d["stern"]
     big = d["mount"] == "Watertight turret"
-    gun = nguns * d["per"] * (gun_weight(d["gun"], 1) * 0.7 * (0.4 + 0.6 * d["barrel"] / 45) * piece.weight * mw * (tur.weight * tur.size**2 if big else 1) + 200 * 0.0159 * d["gun"] ** 3 * 1.6 * fx.weight / 1000)
+    gun = nguns * d["per"] * (gun_weight(d["gun"], 1) * 0.7 * (0.4 + 0.6 * d["barrel"] / 45) * piece.weight * (1.1 if fit.turret else mw * (tur.weight * tur.size**2 if big else 1)) + 200 * 0.0159 * d["gun"] ** 3 * 1.6 * fx.weight / 1000)
+    gun += nguns * kit.turret(d, 0)
     far = shot_range(d["gun"], speed(d["barrel"], 1.63), d["telev"]) * 0.75 * fx.reach * piece.reach if nguns else 0
     weapons = tubes * 4 * (tp.dia / 53) ** 2 + d["torps"] * tp.kg / 1000 + d["mines"] * 0.95 + gun + d["aa"] * 0.6
     tech = 2.0 * d["hydro"] + 1.2 * d["radio"] + 0.8 * d["periscope"] + 0.5 * d["net"] + 3 * d["snorkel"]

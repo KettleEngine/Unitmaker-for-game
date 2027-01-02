@@ -9,19 +9,20 @@ from ship_draw import line, oval, poly, rect
 
 STD = ammo.STD_PLANE
 COLOURS = ["#C9B06A", "#7F96A8", "#B06A4B", "#6E9A62", "#9A7BAF", "#4F9C9C", "#D08FA0", "#8A8A7A"]
-MOST = len(COLOURS)  # air wings on one ship
+MOST = len(COLOURS)  # different air wings on one ship
+ALIKE = 20  # and how many of each
 SLOTS, WINGS = range(1, MOST + 1), "Air wings"
 HANGARS = {"Open sides (roomy, lets fumes out)": (0.82, -0.010), "Closed": (0.74, 0.0), "Armoured box (small but tough)": (0.66, 0.035)}  # share of the width you can use, extra tonnes per square metre of hull
 OPEN, CLOSED, BOX = HANGARS
 PLACES = ["In the middle of the deck", "On the edge of the deck"]
 TANKS = {"Ordinary tanks": 1.05, "Tanks with water around them": 1.35, "Armoured tanks": 1.6}  # weight with the fuel in
 ARMING = ["Up on the flight deck", "Down in the hangar (faster, riskier)"]
-DEFAULT = dict({f"plane{i}": STD for i in SLOTS}, **{f"n{i}": 0 for i in SLOTS}, spares=0,
+DEFAULT = dict({f"plane{i}": STD for i in SLOTS}, **{f"n{i}": 0 for i in SLOTS}, **{f"w{i}": 1 for i in SLOTS}, spares=0,
     hangtype=CLOSED, hangars=1, hangh=5.2, hangarm=0, lifts=2, liftsize=14, liftplace=PLACES[0], curtains=True, workshop=True,
     deckpark=20, wires=6, barrier=True, cats=0,
     airbomb=ammo.STD_BOMB, nbomb=0, airbomb2=ammo.NONE, nbomb2=0, airtorp=ammo.STD_TORP, ntorp=0, mgammo=0, avgas=0, avstore=list(TANKS)[1], amag=0, weaplifts=2, arming=ARMING[0])
 TABS = {  # shown when you press the Aircraft button on a ship
-    WINGS: [row for i in SLOTS for row in ((f"plane{i}", f"Aircraft in air wing {i}", ammo.PLANES), (f"n{i}", "How many", 0, 60, 1, ""))] + [("spares", "Spare planes, kept in pieces", 0, 30, 1, "")],
+    WINGS: [row for i in SLOTS for row in ((f"plane{i}", f"Aircraft in air wing {i}", ammo.PLANES), (f"n{i}", "Planes in each", 0, 60, 1, ""), (f"w{i}", "Wings like this", 1, ALIKE, 1, ""))] + [("spares", "Spare planes, kept in pieces", 0, 30, 1, "")],
     "Hangar": [("hangtype", "Hangar", list(HANGARS)), ("hangars", "Hangar decks", 1, 3, 1, ""), ("hangh", "Height of each hangar", 3.5, 9, 0.1, "m"), ("hangarm", "Hangar armour", 0, 120, 5, "mm"), ("lifts", "Aircraft lifts", 1, 4, 1, ""), ("liftsize", "Lift size", 6, 26, 0.5, "m"),
                ("liftplace", "Where the lifts are", PLACES), ("curtains", "Fire curtains and sprinklers"), ("workshop", "Repair workshop")],
     "Flight deck": [("flightdeck", "Flight deck (makes her a carrier)"), ("deckpark", "Share of the deck used for parking", 0, 60, 1, "%"), ("wires", "Wires that catch landing planes", 0, 16, 1, ""), ("barrier", "Crash barrier (protects parked planes)"), ("cats", "Launch catapults", 0, 4, 1, ""), ("catapult", "Steam catapult and angled deck (for jets)")],
@@ -50,7 +51,8 @@ def squads(d):
         if not n:
             continue
         a = ammo.LIBRARY["Aircraft"].get(name)
-        s = SimpleNamespace(n=n, name=name, slot=i, colour=COLOURS[i - 1], design=a, ok=True, long=8.0, span=10.0, wide=3.2, chord=1.6, tall=3.6, tonnes=2.5, bombs=230.0, torp=True, guns=2, fuel=200.0, stall=24.0, pull=3.2, jet=False, swept=False, engines=1,
+        many = d[f"w{i}"]
+        s = SimpleNamespace(n=n * many, each=n, many=many, name=name, slot=i, colour=COLOURS[i - 1], design=a, ok=True, long=8.0, span=10.0, wide=3.2, chord=1.6, tall=3.6, tonnes=2.5, bombs=230.0, torp=True, guns=2, fuel=200.0, stall=24.0, pull=3.2, jet=False, swept=False, engines=1,
                             wings=2, hook=True, floats=False, worth=1.0, cost=66 / 1.6, work=industry.line("fighter").work, reach=450, kind="Standard aircraft")
         if a:
             r = aircraft.calc(a)
@@ -122,16 +124,21 @@ def used(d):
     return [i for i in SLOTS if d[f"n{i}"]]
 
 
+def count(d):
+    """All the planes in her air wings."""
+    return sum(d[f"n{i}"] * d[f"w{i}"] for i in used(d))
+
+
 def spare_room(d):
     """About how many more planes would fit, if every wing grew alike."""
-    return sum(fitted(d, lambda e: True).values()) - sum(d[f"n{i}"] for i in used(d))
+    return count({**d, **fitted(d, lambda e: True)}) - count(d)
 
 
 def choices(d, D, slot):
     """Every aircraft, with why it couldn't fly from this ship, or nothing if it could."""
     out, clear = [], {f"n{i}": 0 for i in SLOTS}
     for name in ammo.PLANES:
-        a = calc(dict(d, **{**clear, f"n{slot}": 1, f"plane{slot}": name, "airbomb": ammo.STD_BOMB, "airbomb2": ammo.NONE, "nbomb": 0, "nbomb2": 0, "ntorp": 0, "avgas": 0, "mgammo": 0}), D)
+        a = calc(dict(d, **{**clear, f"n{slot}": 1, f"w{slot}": 1, f"plane{slot}": name, "airbomb": ammo.STD_BOMB, "airbomb2": ammo.NONE, "nbomb": 0, "nbomb2": 0, "ntorp": 0, "avgas": 0, "mgammo": 0}), D)
         s, why = a.squads[0], ""
         if d["flightdeck"]:
             mine = [b for b in a.bad if s.name in b or b.startswith(("With no wires", "No room for"))]
@@ -155,29 +162,37 @@ def another(d, own=()):
     i = next(i for i in SLOTS if not d[f"n{i}"])
     have = {d[f"plane{j}"] for j in used(d)}
     new = next((n for n in own if n not in have), own[0]) if own else next((n for n in NEXT if n not in have), NEXT[0]) if d["flightdeck"] else "Torpedo seaplane"
-    return {f"plane{i}": new, f"n{i}": 6 if d["flightdeck"] else 1}
+    return {f"plane{i}": new, f"n{i}": 6 if d["flightdeck"] else 1, f"w{i}": 1}
 
 
 def fitted(d, good, grow=True):
     """The numbers that fill the hangars and deck, or that cut the wings down until they fit, keeping their shares. good says if a design is still sound."""
     slots = used(d)
-    now = {i: d[f"n{i}"] for i in slots}
-    whole = sum(now.values())
+    now, many = {i: d[f"n{i}"] for i in slots}, {i: d[f"w{i}"] for i in slots}
+    whole = count(d)
 
     def split(total):
-        want = {i: total * n / whole for i, n in now.items()}
+        want = {i: total * n / whole for i, n in now.items()}  # planes in each wing of that sort
         out = {i: max(1, int(w)) for i, w in want.items()}
-        for i in sorted(slots, key=lambda i: int(want[i]) - want[i])[:max(0, total - sum(out.values()))]:
-            out[i] += 1
+        left = total - sum(out[i] * many[i] for i in slots)
+        for i in sorted(slots, key=lambda i: int(want[i]) - want[i]):
+            if many[i] <= left and want[i] > out[i]:
+                out[i] += 1
+                left -= many[i]
         return {f"n{i}": min(60, n) for i, n in out.items()}
 
     def fits(total):
         e = {**d, **split(total)}
         return pack(e, squads(e))[1] == 0 and good(e)
 
-    lo, hi = (whole, 60 * len(slots)) if grow else (len(slots), whole)
+    least = sum(many.values())
+    lo, hi = (whole, 60 * least) if grow else (least, whole)
     if not grow and not fits(lo):
-        return split(whole)
+        if least == len(slots):
+            return split(whole)
+        top = max(slots, key=lambda i: many[i])  # even one plane in each is too many, so carry fewer wings
+        fewer = {f"w{top}": many[top] - 1}
+        return {**fewer, **fitted({**d, **fewer}, good, grow)}
     while lo < hi:
         mid = (lo + hi + 1) // 2
         lo, hi = (mid, hi) if fits(mid) else (lo, mid - 1)
@@ -208,7 +223,7 @@ def stores(d, good):
 
 def listed(d):
     """The air wings in words."""
-    return ", ".join(f"{d[f'n{i}']} × {d[f'plane{i}']}" for i in SLOTS if d.get(f"n{i}"))
+    return ", ".join((f"{d[f'w{i}']} wings of " if d.get(f"w{i}", 1) > 1 else "") + f"{d[f'n{i}']} × {d[f'plane{i}']}" for i in SLOTS if d.get(f"n{i}"))
 
 
 def calc(d, D):
@@ -378,7 +393,7 @@ def card(d, r):
     a = r["air"]
     if not a.n:
         return []
-    out = ["**Air group:** " + ", ".join(f"{s.n} × {s.name}" for s in a.squads) + (f", plus {d['spares']} in pieces" if d["spares"] else "") + "  "]
+    out = ["**Air group:** " + ", ".join(f"{s.n} × {s.name}" + (f" ({s.many} wings of {s.each})" if s.many > 1 else "") for s in a.squads) + (f", plus {d['spares']} in pieces" if d["spares"] else "") + "  "]
     if d["flightdeck"]:
         few = lambda v, one: f"{v} {one}" + ("" if v == 1 else "s")
         out.append(f"**Hangar:** {few(d['hangars'], 'deck')}, {d['hangtype'].split(' (')[0].lower()}, {few(d['lifts'], 'lift')}, {'steam catapults and an angled deck' if d['catapult'] else few(d['cats'], 'catapult')}  ")

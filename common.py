@@ -20,6 +20,8 @@ def read_design(path):
 
 def read_raw(raw):
     if raw.get("kind") not in KINDS:
+        if raw.get("kind") == "Doctrine":
+            raise ValueError("That's a doctrine, not a design. Open it with the Open button in the main window.")
         raise ValueError("That's a whole force, not one design. Open it with the Open button in the main window.")
     raw = munitions.unpack(air_group.update(raw))
     tidy = lambda x: clean(x, KINDS[raw["kind"]].DEFAULT, CONTROLS[raw["kind"]].values())

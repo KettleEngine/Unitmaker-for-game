@@ -8,7 +8,10 @@
       "focus": "Balanced",
       "P": 0.0,
       "W": 0.0,
-      "done": [],
+      "done": [
+        "Biplane Fighters",
+        "Carrier-Capable Naval Aircraft"
+      ],
       "paid": {}
     }
   }

@@ -28,6 +28,9 @@ def clean(raw, rows):
                 out[key] = v
         elif isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e9:
             out[key] = tidy(v, *spec[:3])
+    for key in keys(rows):  # air wings saved before one could be repeated
+        if key[0] == "w" and key[1:].isdigit() and f"n{key[1:]}" in out:
+            out.setdefault(key, 1)
     return out
 
 

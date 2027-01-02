@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+import doctrine
 import industry
 import munitions
 import raster
@@ -108,6 +109,7 @@ def notes(force):
     lacks = sorted({t for d, _ in force["units"] for t in calculate(d)["missing"]})
     if lacks:
         out.append((f"{force['nation']} still needs {len(lacks)} tech{'s' * (len(lacks) > 1)}: {', '.join(lacks[:3])}{' and more' if len(lacks) > 3 else ''}.", False))
+    out += [(t, False) for t in doctrine.notes(force["nation"], force["units"])]
     return out
 
 

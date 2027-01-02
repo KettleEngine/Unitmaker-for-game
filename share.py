@@ -43,7 +43,7 @@ def unsquash(data):
 
 
 def check(raw):
-    if not isinstance(raw, dict) or str(raw.get("kind")) not in (*KINDS, "Force"):
+    if not isinstance(raw, dict) or str(raw.get("kind")) not in (*KINDS, "Force", "Doctrine"):
         raise ValueError("That isn't a Ship Maker design.")
     return raw
 

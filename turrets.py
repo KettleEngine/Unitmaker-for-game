@@ -24,6 +24,9 @@ EXTRAS = [("tcup", "Lookout hatch on top"), ("trange", "Rangefinder (sticks out 
 
 def calc(d, tonnes):
     """How the turret settings change a turret that would normally weigh so many tonnes."""
+    own = getattr(d.get("fit"), "turret", None)
+    if own:  # one that you designed, which knows its own numbers. Vehicles add its real weight themselves
+        return SimpleNamespace(size=d["tsize"] / 100, high=d["theight"] / 100, weight=1.0, prot=own.prot, room=own.room, loading=own.loading, turn=own.turn, aim=own.aim)
     w, prot, room = SHAPES[d["tshape"]]
     s, h, a = d["tsize"] / 100, d["theight"] / 100, d["tslope"]
     drive, turn = TURNS[d["tturn"]]

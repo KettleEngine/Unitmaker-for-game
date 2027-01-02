@@ -38,14 +38,14 @@ class AirPage:
             self.room.pack(fill="x", pady=(4, 6))
             self.room.bind("<Configure>", lambda e: self.refresh())
         slots = air.used(d)
-        for count, i in enumerate(slots, 1):
-            self.card(page, i, count)
+        for i in slots:
+            self.card(page, i)
         line = ttk.Frame(page)
         line.pack(fill="x", pady=(6, 0))
         if len(slots) < air.MOST:
             ttk.Button(line, text="+ Add an air wing", width=18, command=self.add).pack(side="left")
         else:
-            ttk.Label(line, text=f"{air.MOST} air wings is the most she can have.", foreground=SOFT).pack(side="left")
+            ttk.Label(line, text=f"{air.MOST} different air wings is the most she can have.", foreground=SOFT).pack(side="left")
         if deck and slots:
             self.fix = ttk.Button(line, text="Fill her up", width=12, command=self.fill_up)
             self.fix.pack(side="right")
@@ -61,7 +61,7 @@ class AirPage:
         app.wheel(page)
         self.refresh()
 
-    def card(self, page, i, count):
+    def card(self, page, i):
         app, d = self.app, self.app.d
         box = tk.Frame(page, bg="white", highlightthickness=1, highlightbackground=LINE)
         box.pack(fill="x", pady=2)
@@ -75,7 +75,7 @@ class AirPage:
         ttk.Button(top, text="Remove", width=8, style="Small.TButton", command=lambda: self.remove(i)).pack(side="right")
         ttk.Button(top, text="Design", width=7, style="Small.TButton", command=lambda: app.design_ammo(f"plane{i}")).pack(side="right", padx=3)
         ttk.Button(top, text="Change", width=8, style="Small.TButton", command=lambda: self.choose(i)).pack(side="right")
-        name = tk.Label(top, bg="white", fg=INK, anchor="w", font=(app.base[0], 11, "bold"), text=f"Air wing {count}")
+        name = tk.Label(top, bg="white", fg=INK, anchor="w", font=(app.base[0], 11, "bold"))
         name.pack(side="left", fill="x", expand=True)
         plane = tk.Label(side, bg="white", fg=INK, anchor="w", cursor="hand2", font=(app.base[0], 11))
         plane.pack(fill="x")
@@ -83,36 +83,43 @@ class AirPage:
         note.pack(fill="x")
         for w in (pic, plane, note):
             w.bind("<Button-1>", lambda e: self.choose(i))
+        row = self.stepper(side, f"n{i}", 60, "planes in each")
+        scale = ttk.Scale(row, from_=1, to=60, value=d[f"n{i}"])
+        scale.pack(side="left", fill="x", expand=True)
+        scale.configure(command=lambda s: (app.vars[f"n{i}"].set(str(round(float(s)))), app.changed(f"n{i}", round(float(s)))))
+        app.vars[f"n{i}"].trace_add("write", lambda *_: scale.set(self.app.d[f"n{i}"]) if scale.winfo_exists() and round(scale.get()) != self.app.d[f"n{i}"] else None)
+        whole = tk.Label(self.stepper(side, f"w{i}", air.ALIKE, "wings like this"), bg="white", fg=INK, font=(app.base[0], 10, "bold"))
+        whole.pack(side="right")
+        self.cards[i] = (pic, plane, note, name, whole)
+
+    def stepper(self, side, key, most, label):
+        """A number with a button on each side. Returns its row."""
+        app = self.app
         row = tk.Frame(side, bg="white")
         row.pack(fill="x", pady=(2, 0))
-        v = tk.StringVar(value=str(d[f"n{i}"]))
+        v = app.vars[key] = tk.StringVar(value=str(app.d[key]))
 
         def put(n):
-            n = max(1, min(60, int(round(n))))
+            n = max(1, min(most, int(round(n))))
+            app.changed(key, n)
             v.set(str(n))
-            scale.set(n)
-            app.changed(f"n{i}", n)
 
         def typed(_=None):
             try:
                 put(float(v.get().replace(",", ".")))
             except (ValueError, OverflowError):
-                v.set(str(d[f"n{i}"]))
+                v.set(str(app.d[key]))
 
         for text, by in (("−", -1), ("+", 1)):
-            b = tk.Button(row, text=text, width=2, relief="groove", bg="#ECE4D0", activebackground="#DDD2B6", font=(app.base[0], 11, "bold"), pady=0, repeatdelay=400, repeatinterval=90, command=lambda by=by: put(self.app.d[f"n{i}"] + by))
+            b = tk.Button(row, text=text, width=2, relief="groove", bg="#ECE4D0", activebackground="#DDD2B6", font=(app.base[0], 11, "bold"), pady=0, repeatdelay=400, repeatinterval=90, command=lambda by=by: put(app.d[key] + by))
             b.pack(side="left")
             if by < 0:
                 entry = ttk.Entry(row, textvariable=v, width=4, justify="center")
                 entry.pack(side="left", padx=4)
                 entry.bind("<Return>", typed)
                 entry.bind("<FocusOut>", typed)
-        tk.Label(row, text="planes", bg="white", fg=SOFT, font=(app.base[0], 10)).pack(side="left", padx=(6, 8))
-        scale = ttk.Scale(row, from_=1, to=60, value=d[f"n{i}"])
-        scale.pack(side="left", fill="x", expand=True)
-        scale.configure(command=lambda s: (v.set(str(round(float(s)))), app.changed(f"n{i}", round(float(s)))))
-        app.vars[f"n{i}"] = v
-        self.cards[i] = (pic, plane, note)
+        tk.Label(row, text=label, bg="white", fg=SOFT, font=(app.base[0], 10)).pack(side="left", padx=(6, 8))
+        return row
 
     def refresh(self):
         """Keeps the cards and the bar up to date with the design."""
@@ -120,13 +127,17 @@ class AirPage:
             return
         a, d = self.app.r["air"], self.app.d
         bad = " ".join(a.bad)
+        at = 1
         for s in a.squads:
-            pic, plane, note = self.cards[s.slot]
+            pic, plane, note, name, whole = self.cards[s.slot]
+            name.config(text=f"Air wing {at}" if s.many == 1 else f"Wings {at} to {at + s.many - 1}")
+            at += s.many
+            whole.config(text=f"{s.n} in all" if s.many > 1 else "")
             plane.config(text=s.name)
             wrong = s.name in bad and s.design
             note.config(text="Can't fly from here. The reason is under the picture." if wrong else about(s), fg=BAD if wrong else SOFT)
             draw(self.app, pic, s, 84, 76)
-        many = len(a.squads)
+        many = sum(s.many for s in a.squads)
         if not many:
             return self.says.config(text="No planes aboard yet")
         text = f"{a.n} plane{'s' * (a.n != 1)} in {many} air wing{'s' * (many != 1)}"
@@ -137,8 +148,9 @@ class AirPage:
             c.delete("all")
             whole, x = a.n + more, 0
             for s in a.squads:
-                c.create_rectangle(x, 0, x + w * s.n / whole, 18, fill=s.colour, outline="white")
-                x += w * s.n / whole
+                for _ in range(s.many):
+                    c.create_rectangle(x, 0, x + w * s.each / whole, 18, fill=s.colour, outline="white")
+                    x += w * s.each / whole
             if a.left:
                 c.create_rectangle(w * (1 - a.left / whole), 0, w, 18, fill=BAD, outline="")
             if self.fix:
@@ -161,7 +173,7 @@ class AirPage:
         self.now(air.another(d, own))
 
     def remove(self, i):
-        self.now({f"n{i}": 0})
+        self.now({f"n{i}": 0, f"w{i}": 1})
 
     def fill_up(self):
         d, fits = self.app.d, self.app.r["air"].left == 0

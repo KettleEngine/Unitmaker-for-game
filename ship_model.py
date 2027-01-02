@@ -137,6 +137,7 @@ def warship(d):
     belt = 0.6 * L * hb * 2 * d["belt"] / 1000 * 7.85 * plate.weight
     deck = 0.62 * L * B * 0.8 * d["deck"] / 1000 * 7.85 * plate.weight
     tarm = sum(0.7 + 0.15 * p for p in each) * 2.1 * (0.30 * d["gun"] * tur.size) ** 2 * d["turret"] / 1000 * 7.85 * tur.weight / 1.04 * plate.weight
+    tarm = kit.turret(d, tarm, nt)
     inner = 0.15 * (belt + deck + tarm)
     bulge = 0.022 * D if d["bulge"] else 0
     main = sum(gun_weight(d["gun"], p) for p in each) * (0.4 + 0.6 * d["barrel"] / 45) * big.weight * (0.7 + 0.3 * tur.size**2 * tur.weight / 1.04)

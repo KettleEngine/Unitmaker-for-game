@@ -134,6 +134,7 @@ def calc(d):
     tur = turrets.calc(d, (size * 2) ** 2 * d["front"] * d8)
     fx = ammo.shells(d)
     turret = fit.plate.weight * d["tarm"] / 100 * tur.weight * d["turrets"] * ((size * 2) ** 2 * 1.05 * d["front"] * d8 * 0.9 + 0.35) * (0.72 if d["opentop"] else 1)
+    turret = kit.turret(d, turret, d["turrets"]) * (0.72 if d["opentop"] and fit.turret else 1)
     frame = 0.20 * L * W * (1 + 0.15 * H)
     per_hp, eff = DRIVES[d["drive"]]
     eng = kit.engine(d, d["hp"] * per_hp + 0.3, 0.0035)
@@ -205,7 +206,7 @@ def calc(d):
     room = L * W * H * 0.55 * round_ - eng * 1.2 - d["fuel"] / 900 - cannons * d["gun"] * 0.10 - 0.8 * d["sealed"]
     if room < d["crew"] * 0.62:
         bad.append(f"Not enough room inside for {d['crew']} crew.")
-    if d["turrets"] and size * 2 > W * 1.02:
+    if d["turrets"] and (fit.turret.d["wide"] if fit.turret else size * 2) > W * 1.02:
         bad.append("The cannon needs a turret wider than the body.")
     if d["turrets"] * size * 2.1 > L * 0.98:
         bad.append("The turrets don't fit along the body.")

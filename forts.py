@@ -164,6 +164,7 @@ def calc(d):
     if guns and d["mount"] == TURRET:
         half = turret_half(d) * tur.size
         armour = d["mounts"] * (math.pi * half * half + 2 * math.pi * half * (1.5 + 0.06 * c) * tur.high) * d["dome"] / 1000 * 7.85 * tur.weight * fit.plate.weight
+        armour = kit.turret(d, armour, d["mounts"])
         tube *= 0.7 + 0.3 * tur.size**2 * tur.weight
     v = speed(d["barrel"], charge(d["barrel"])) * fx.speed
     far = shot_range(c, v, d["telev"]) * (0.6 + 0.4 * min(1, c / 38)) * fx.reach * gun.reach * (1.19 if d["m_guns"] else 1) if guns else 0
@@ -173,7 +174,7 @@ def calc(d):
     pen = beaten(punch(c, v) * fx.pen * gun.pen * (1.4 if d["m_guns"] else 1)) if guns else 0
     shell = 0.0159 * c**3 * fx.weight
     hurt = blast(0.0159 * c**3) * fx.blast if guns else 0
-    rof = fire_rate(c) * quick * gun.rate * (1.0 if d["lifts"] or c < 12 else 0.7) * (min(1.1, tur.loading) if d["mount"] == TURRET else 1)
+    rof = fire_rate(c) * quick * gun.rate * (1.0 if d["lifts"] or c < 12 else 0.7) * (min(1.6 if fit.turret else 1.1, tur.loading) if d["mount"] == TURRET else 1)
     flak = guns if guns and d["telev"] >= 60 and c <= 15 else 0
     broadside = guns * bears * (1 if arc > 100 else 0.9) * shell
     small = 0.0159 * d["seccal"] ** 3 * fx2.weight

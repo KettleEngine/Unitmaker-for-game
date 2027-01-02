@@ -136,7 +136,7 @@ Naval Minesweeping & Sonar (ASDIC) | 4304 | D | 115 | Early Destroyers | Basic s
 Improved Destroyers & Depth Charges | 4305 | W | 125 | Early Destroyers; Naval Minesweeping | Dedicated anti-submarine warfare (ASW) escorts
 Ocean-Going Submarines | 4306 | W | 160 | Coastal Submarines | Commerce raiding and blue-water patrols
 Heavy Cruisers (Treaty Cruisers) | 4307 | W | 180 | Light Cruisers; High-Grade Alloy | 8-inch gun surface combatants
-Converted Aircraft Carriers | 4308 | W | 200 | Heavy Cruisers; Carrier-Capable | Experimental flat-top naval aviation
+Converted Aircraft Carriers | 4308 | W | 200 | Carrier-Capable | Experimental flat-top naval aviation
 Fleet Destroyers | 4312 | W | 240 | Improved Destroyers | Larger, faster dual-purpose fleet screens
 Long-Range Fleet Submarines | 4313 | W | 260 | Ocean-Going | Extended ocean patrol endurance
 Fleet Aircraft Carriers | 4313 | W | 325 | Converted Aircraft | Purpose-built air-wing capital ships

@@ -3,6 +3,7 @@ import time
 import tkinter as tk
 from tkinter import ttk
 
+import doctrine
 import fight
 import fight_picture
 import forces
@@ -12,6 +13,7 @@ from chooser import pick, show_sent, table
 PANEL, INK, SOFT, GOOD, BAD = "#F8F4E9", "#1B1B1B", "#5A5344", "#3E6B2F", "#A32D2D"
 BLUE, RED, GREY = fight_picture.BLUE, fight_picture.RED, fight_picture.GREY
 FIGHTS = 200
+OWN, NONE = "Each nation's own", "None"
 
 
 class FightMenu(pane.Pane):
@@ -96,6 +98,15 @@ class FightMenu(pane.Pane):
         for event in ("<Return>", "<FocusOut>"):
             e.bind(event, lambda _: self.count(i))
         self.counts = getattr(self, "counts", []) + [n]
+        row = ttk.Frame(f)
+        row.pack(fill="x", pady=(5, 0))
+        ttk.Label(row, text="Doctrine").pack(side="left")
+        ways = [d for b in doctrine.BRANCHES for d in doctrine.choices(b)]
+        box = ttk.Combobox(row, state="readonly", height=16, values=[OWN, NONE] + [f"{doctrine.SERVICE[d['branch']][0]}: {d['name']}" for d in ways])
+        box.current(0)
+        box.pack(side="left", fill="x", expand=True, padx=(8, 0))
+        box.bind("<<ComboboxSelected>>", lambda e: self.blank())
+        self.orders = getattr(self, "orders", []) + [lambda: ("own", None, *ways)[box.current()]]
         return f
 
     # the two sides ---------------------------------------------------------
@@ -185,7 +196,7 @@ class FightMenu(pane.Pane):
             if not 0.01 <= start <= 500:
                 return self.said.config(text="The starting distance has to be a number from 0.01 to 500.", fg=BAD)
         self.blank()
-        self.fight = fight.Fight(*[[(d, n) for d, n in s] for s in self.sides], self.sky.get(), start, self.named)
+        self.fight = fight.Fight(*[[(d, n) for d, n in s] for s in self.sides], self.sky.get(), start, self.named, [get() for get in self.orders])
         self.button.state(["disabled"])
         self.until = time.monotonic() + 4
         self.verdict.config(text="Fighting...", fg=SOFT)
@@ -210,6 +221,10 @@ class FightMenu(pane.Pane):
         self.verdict.config(text=f.verdict(), fg=INK)
         out = [(f"• {t}\n", "") for t in f.reasons()]
         out.append((f"\nFought {len(f.runs)} times. It takes about {fight.clock(f.time())}, starting {fight.far(f.start)} apart. On average side A keeps {f.left(0):.0%} of its strength and side B {f.left(1):.0%}.\n", "soft"))
+        ways = [f"side {'AB'[i]} fights by {' and '.join(f.doctrines(i))}" for i in (0, 1) if f.doctrines(i)]
+        if ways:
+            text = ", and ".join(ways)
+            out.append((f"{text[0].upper()}{text[1:]}.\n", "soft"))
         out.append(("How a typical battle goes\n", "head"))
         out += [(f"{fight.clock(t) if t else 'Start'}\t{text}\n", "tale") for t, text in f.usual().log]
         broken = [d["name"] for s in self.sides for d, _ in s if not fight.calculate(d)["ok"]]

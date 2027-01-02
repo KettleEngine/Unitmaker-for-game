@@ -70,6 +70,8 @@ def calc(d):
     fixed = box or carrier
     plates, turret = plates * fit.plate.weight, turret * fit.plate.weight
     turret *= d["tarm"] / 100 * (1 if fixed else tur.weight)
+    if not fixed:
+        turret = kit.turret(d, turret) * (0.72 if d["opentop"] and fit.turret else 1)
     frame = (0.20 if car else 0.36) * L * W * (1 + d["track"] / 260) * (1.08 if d["sprung"] else 1)
     if car:
         frame += nw * 0.22 * big**2 * d["track"] / 100 * 2.2 + 0.07 * nw
@@ -148,7 +150,7 @@ def calc(d):
         bad.append("There's no space for that many machine guns on top.")
     if d["opentop"]:
         warn.append("Open top: great view, but shell splinters, grenades and rain all get in.")
-    if not box and not carrier and size * 2 > W * 0.98:
+    if not box and not carrier and (fit.turret.d["wide"] if fit.turret else size * 2) > W * 0.98:
         bad.append("The cannon needs a turret wider than the tank.")
     if not box and not carrier and cannons > 2:
         bad.append("No more than two cannons fit in one turret.")

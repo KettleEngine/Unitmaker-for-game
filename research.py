@@ -238,12 +238,18 @@ def plate_needs(d, r):
     yield d["tiles"], "Stabilized-Gun & Early Composite MBTs"
 
 
+def turret_needs(d, r):
+    yield d["make"] == "Welded plates", "High-Grade Alloy Steel & Welding"
+    yield d["load"] == "Automatic loader" and d["guns"], "Advanced Late-War Medium Tanks"
+    yield d["steady"], "Stabilized-Gun & Early Composite MBTs"
+
+
 def gear_needs(d, r):
     yield d["springs"].startswith(("Torsion", "Big coil")), "Diesel Tank Engines & Improved Suspension"
     yield d["springs"].startswith("Gas") or d["box"] == "Automatic", "First-Generation Main Battle Tanks (MBTs)"
 
 
-PART_RULES = {"Engine": engine_needs, "Vehicle gun": gun_part_needs, "Armour plate": plate_needs, "Suspension": gear_needs, "Radio": lambda d, r: ()}
+PART_RULES = {"Engine": engine_needs, "Vehicle gun": gun_part_needs, "Armour plate": plate_needs, "Suspension": gear_needs, "Radio": lambda d, r: (), "Turret": turret_needs}
 
 
 def launcher_needs(d, r):
@@ -317,7 +323,7 @@ def small_boat_needs(d, r):
 
 RULES = {"Small boat": small_boat_needs, **PART_RULES, "Fort": fort_needs, "Coastal fort": fort_needs, "Rocket launcher": launcher_needs, "Missile": missile_needs, "Anti-tank launcher": handheld_needs, "Helicopter": heli_needs, "Troop carrier": troop_needs, "Landing craft": craft_needs, "Warship": ship_needs, "U-boat": boat_needs, "Aircraft": plane_needs, "Tank": tank_needs, "Walker": walker_needs, "Strider": strider_needs, "Artillery": gun_carriage_needs, "Small arm": small_needs, "Shell": ammo_needs, "Bomb": ammo_needs, "Torpedo": ammo_needs}
 MAKES = {  # what each tech gives you in the ship maker, shown in the Research window
-    "High-Grade Alloy Steel & Welding": "Ships: welded hull. Small boats: alloy hulls. Tanks, walkers and striders: alloy steel armour.",
+    "High-Grade Alloy Steel & Welding": "Ships: welded hull. Small boats: alloy hulls. Tanks, walkers and striders: alloy steel armour. Turrets: welded plates.",
     "Civilian Nuclear Power Reactors": "Ships: uranium and spice reactors. Striders: uranium reactor.", "Atomic Bomb Program": "Bombs: the Atomic filling.", "Thermonuclear (Hydrogen) Bomb Program": "Bombs: the Hydrogen filling.",
     "Long-Range Strategic Recon": "Aircraft: metal camera planes that fly above 8,500 m.", "High-Altitude Spy Aircraft Recon": "Aircraft: jet camera planes that fly above 13,000 m.",
     "Centimetric & Cavity Magnetron Radar": "Ships, small boats and forts: radar.", "Airborne & Fire-Control Radar": "Aircraft: radar in the nose. Artillery: radar aiming.",
@@ -329,8 +335,8 @@ MAKES = {  # what each tech gives you in the ship maker, shown in the Research w
     "Heavy High-Velocity AT Guns (88mm / 17-pdr)": "Long guns over 8 cm, towed or on a tank.", "Heavy AA Guns & Proximity Fuses": "Shells: the radar fuse. Artillery: anti-aircraft guns of 7.5 cm or more.", "Tactical Nuclear Artillery": "Shells: the Nuclear filling.",
     "Interwar Multi-Turret / Heavy Tanks": "Tanks: 22 tonnes or more, or several small turrets.", "Diesel Tank Engines & Improved Suspension": "Tanks: diesel engine.", "Infantry Tanks (Heavy Slow Armor)": "Tanks: slow ones with 50 mm or more in front.",
     "Medium Tanks": "Tanks: turreted, 8.5 to 22 tonnes (up to 38 if sloped).", "Tank Destroyers (Turretless / Open-Top)": "Tanks: tank hunters.", "Sloped-Armor Medium Tanks": "Tanks: sloped hull armour.", "Heavy Breakthrough Tanks": "Tanks: 40 tonnes or more with 60 mm in front.",
-    "Advanced Late-War Medium Tanks": "Tanks: sloped, with a long gun of 7.5 cm or more.", "Super-Heavy Tanks (Experimental)": "Tanks: 75 tonnes or more.", "First-Generation Main Battle Tanks (MBTs)": "Tanks: fast, sloped, with a long 9 cm gun or bigger.",
-    "NBC-Protected Armored Vehicles": "Tanks and troop carriers: filtered air under pressure.", "Tracked Amphibious APCs": "Tanks and troop carriers: ones that float.", "Stabilized-Gun & Early Composite MBTs": "Tanks and walkers: steadied guns.",
+    "Advanced Late-War Medium Tanks": "Tanks: sloped, with a long gun of 7.5 cm or more. Turrets: automatic loaders.", "Super-Heavy Tanks (Experimental)": "Tanks: 75 tonnes or more.", "First-Generation Main Battle Tanks (MBTs)": "Tanks: fast, sloped, with a long 9 cm gun or bigger.",
+    "NBC-Protected Armored Vehicles": "Tanks and troop carriers: filtered air under pressure.", "Tracked Amphibious APCs": "Tanks and troop carriers: ones that float.", "Stabilized-Gun & Early Composite MBTs": "Tanks and walkers: steadied guns. Turrets: the same.",
     "Biplane Fighters": "Aircraft: fighters of 200 hp or more.", "Civil & Utility Transport Aircraft": "Aircraft: unarmed transport planes.", "All-Metal Monoplane Airframes": "Aircraft: metal frames.", "Carrier-Capable Naval Aircraft": "Aircraft: carrier hooks and torpedoes.",
     "High-Octane Supercharged Engines": "Aircraft: superchargers.", "Twin-Engine Medium Bombers": "Aircraft: bombers with 2 or 3 engines.", "Dive Bombers": "Aircraft: dive brakes.", "Monoplane Interceptors": "Aircraft: metal fighters faster than 400 km/h.",
     "Airborne Paratrooper Transports": "Aircraft: metal transport planes with parachutes.", "Heavy Four-Engine Strategic Bombers": "Aircraft: bombers with 4 or more engines.", "High-Altitude Escort Fighters": "Aircraft: drop tanks.", "Turbojet Fighters": "Aircraft: jet engines. Small boats: gas turbines.",
@@ -364,7 +370,9 @@ def carries(d, r):
         out = [("Shell", d["shell"]), ("Shell", d["shell2"])]
     elif k in ("Aircraft", "Airship"):
         out = [("Bomb", d["bomb"])] * bool(d["bombs"]) + [("Torpedo", d.get("torp"))] * bool(d.get("torpedo"))
-    used = {"maingun": guns_of(d, r), "sidegun": d.get("sec"), "wireless": d.get("radio")} if r.get("fit") else {}
+    elif k == "Turret" and r["fx"]["guns"]:
+        out = [("Vehicle gun", d["maingun"])]
+    used = {"house": not r.get("fit") or r["fit"].turret, "maingun": guns_of(d, r), "sidegun": d.get("sec"), "wireless": d.get("radio")} if r.get("fit") else {}
     return out + [(kind, d[key]) for key, kind in KEYS.items() if r.get("fit") and d.get(key) and used.get(key, True)]
 
 

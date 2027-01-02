@@ -37,6 +37,7 @@ except (ValueError, OSError) as e:  # someone edited the worker sheet and a line
     sys.exit(str(e))
 import air_group
 import air_menu
+import doctrine
 import economy
 import forces
 import munitions
@@ -57,6 +58,7 @@ from munitions import tidy
 from nations import NATIONS
 from nations_menu import NationsMenu
 from refit_menu import RefitMenu
+from doctrine_menu import DoctrineMenu
 from research_menu import ResearchMenu
 from share_menu import ShareMenu
 
@@ -67,7 +69,7 @@ COLOURS = {"Guns": "#7C838B", "Small guns": "#5FA8A0", "Quarters": "#4E6B3A", "S
            "Guns and ammo": "#D9A441", "Bombs and guns": "#D9A441", "Aircraft": "#4E6B3A", "Torpedoes and mines": "#8C4B3A", "Crew and cargo": "#6E8B5A", "Crew and fighters": "#4E6B3A",
            "Batteries": "#5FA8A0", "Weapons": "#D9A441", "Tech": "#8B5E83", "Mines and tech": "#8B5E83", "Crew and armour": "#1F4E79", "Frame and wings": "#7C838B",
            "Barrel": "#7C838B", "Carriage": "#4E6B3A", "Shield": "#1F4E79", "Ammunition": "#D9A441", "Action": "#B5472F", "Stock": "#8B5E34", "Stand": "#1F4E79", "Casing": "#7C838B", "Filling": "#B5472F",
-           "Tanks": "#7C838B", "Warhead": "#B5472F", "Cargo": "#8B5E34", "Hose and nozzle": "#1F4E79", "Body": "#7C838B", "Legs": "#4E6B3A", "Breech": "#D9A441", "Cradle": "#4E6B3A", "Plate": "#1F4E79", "Lining": "#8B5E34", "Springs": "#A9683B", "Wheels": "#4E6B3A", "Tracks": "#2A2D31", "Gears": "#D9A441", "Set": "#4E6B3A", "Aerial": "#D9A441",
+           "Tanks": "#7C838B", "Warhead": "#B5472F", "Cargo": "#8B5E34", "Hose and nozzle": "#1F4E79", "Body": "#7C838B", "Legs": "#4E6B3A", "Breech": "#D9A441", "Cradle": "#4E6B3A", "Plate": "#1F4E79", "Lining": "#8B5E34", "Springs": "#A9683B", "Wheels": "#4E6B3A", "Tracks": "#2A2D31", "Gears": "#D9A441", "Set": "#4E6B3A", "Aerial": "#D9A441", "Loading gear": "#B5472F", "Motor and fittings": "#4E6B3A",
            "Block and cylinders": "#7C838B", "Crankshaft": "#2A2D31", "Cooling and pumps": "#5FA8A0", "Boiler": "#2A2D31", "Cylinders": "#7C838B", "Turbine": "#B5472F", "Condenser and pumps": "#5FA8A0", "Compressor": "#4F86A6", "Burners": "#D9A441", "Shield": "#1F4E79", "Reactor": "#5FA8A0", "Hull and tracks": "#7C838B", "Crew and tech": "#8B5E83"}
 
 
@@ -103,12 +105,15 @@ class App(tk.Tk):
         self.known = set(NATIONS)
         trouble = research.load_state()
         broke = economy.load_state()
+        lost = doctrine.load_state()
         self.build()
         self.load(self.d)
         if trouble:
             pane.showwarning("Research", trouble)
         if broke:
             pane.showwarning("Industry", broke)
+        if lost:
+            pane.showwarning("Doctrines", lost)
 
     # window ---------------------------------------------------------------
     def build(self):
@@ -116,10 +121,10 @@ class App(tk.Tk):
         bar.pack(fill="x")
         for group in ((("Surprise me", self.surprise), ("Open", self.open), ("Save", self.save), ("Share", self.share)),
                       (("Compare", self.compare), ("Battle", self.battle), ("Forces", self.forces), ("Refit", self.refit)),
-                      (("Nations", self.nations), ("Research", self.research), ("Industry", self.budget))):
+                      (("Nations", self.nations), ("Research", self.research), ("Industry", self.budget), ("Doctrines", self.doctrines))):
             for text, cmd in group:
-                ttk.Button(bar, text=text, command=cmd, style="Bar.TButton").pack(side="left", padx=2)
-            ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=7, pady=3)
+                ttk.Button(bar, text=text, command=cmd, style="Bar.TButton").pack(side="left", padx=1)
+            ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=4, pady=3)
         self.walk_button = ttk.Button(bar, text="Walk", command=self.toggle_walk, style="Bar.TButton")
 
         body = ttk.Frame(self)
@@ -435,7 +440,7 @@ class App(tk.Tk):
             usual = saved_tabs.usual(d["nation"], CONTROLS["Warship"][air_menu.TITLE])
             if air_group.listed(usual):
                 munitions.refresh()
-                d.update({f"n{i}": 0 for i in air_group.SLOTS})
+                d.update({f"{k}{i}": v for i in air_group.SLOTS for k, v in (("n", 0), ("w", 1))})
                 d.update(usual)
                 d.update(air_group.fitted(d, lambda e: True, grow=False))
         self.load(d)
@@ -543,6 +548,9 @@ class App(tk.Tk):
         else:
             self.paying = BudgetMenu(self)
 
+    def doctrines(self, bring=None):
+        self.window("teaching", lambda app: DoctrineMenu(app, bring))
+
     def showing(self, key):
         """Is this window open?"""
         w = getattr(self, key, None)
@@ -579,7 +587,16 @@ class App(tk.Tk):
         if old in saved and old not in NATIONS and new not in self.known:  # renamed, so its research moves with it
             saved[new] = saved.pop(old)
             self.keep_research()
+        uses = doctrine.STATE["nations"]
+        if old in uses and old not in NATIONS and new not in self.known:
+            uses[new] = uses.pop(old)
+            try:
+                doctrine.save_state()
+            except OSError as e:
+                pane.showerror("Can't save the doctrines", str(e), parent=self)
         self.known = set(NATIONS)
+        if self.showing("teaching"):
+            self.teaching.nations_changed()
         if getattr(self, "lab", None) and self.lab.winfo_exists():
             self.lab.nations_changed()
         if self.showing("paying"):
@@ -754,10 +771,16 @@ class App(tk.Tk):
         try:
             raw = read()
             name, wanted = share.stranger(raw), raw.get("nation")
-            if name and pane.askyesno("New nation", f"This {'force' if raw['kind'] == 'Force' else 'design'} belongs to {name}, which you don't have yet. Add {name} to your nations, with its flag and colours?", parent=parent or self):
+            if name and pane.askyesno("New nation", f"This {raw['kind'].lower() if raw['kind'] in ('Force', 'Doctrine') else 'design'} belongs to {name}, which you don't have yet. Add {name} to your nations, with its flag and colours?", parent=parent or self):
                 share.settle(raw)
                 self.nations_changed(name, name)
                 name = None
+            if raw["kind"] == "Doctrine":
+                d = doctrine.read(raw)
+                if parent:
+                    parent.after(1, parent.destroy)
+                self.doctrines(d)
+                return True
             if raw["kind"] == "Force":
                 f = forces.read(raw)
                 if parent:

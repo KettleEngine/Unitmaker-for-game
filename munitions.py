@@ -667,7 +667,7 @@ def unpack(raw):
             if isinstance(x.get(key), str) and (kind, x[key]) in renamed:
                 x[key] = renamed[kind, x[key]]
 
-    for a in sorted(inside, key=lambda a: a["kind"] == "Aircraft"):  # planes last, once what they load is known
+    for a in sorted(inside, key=lambda a: a["kind"] in ("Aircraft", "Turret")):  # planes and turrets last, once what they load is known
         a = dict(a)
         follow(a)
         a = clean_ammo(a)

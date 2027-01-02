@@ -6,6 +6,7 @@ import math
 import random
 from types import SimpleNamespace
 
+import doctrine
 import forts
 import munitions as ammo
 import strider
@@ -39,6 +40,15 @@ def naval_guns(n, cal, label, reach, pen, fx, aim, hits=(SEA, LAND)):
     return weapon(label, "naval", set(hits), reach, n * 14 / (1 + 0.03 * cal**1.5), bang(kg) * min(1.6, fx.blast) ** 0.5, pen=pen, blast=ammo.blast(kg) * fx.blast, aim=aim)
 
 
+def turret_helps(r, guns, armour=1.0):
+    """A turret of your own design changes how fast its guns fire and hit. Returns how much tougher its front is than the hull's."""
+    t = r["fit"].turret
+    if not t:
+        return 1.0
+    guns.rate *= t.loading * t.aim / 1.03
+    return min(1.1, armour * t.prot)  # a thin turret is a weak spot, but a thick one can only help so much
+
+
 def tank_gun(n, cal, pen, reach, fx, stab, how="direct", label=None):
     kg = 0.0159 * cal**3 * fx.weight
     return weapon(label or f"{cal:g} cm gun{'s' * (n > 1)}", how, {LAND, SEA}, max(0.5, reach), n * 13 / (1 + 0.04 * cal**1.5), bang(kg) * min(1.6, fx.blast) ** 0.5, pen=pen, blast=ammo.blast(kg) * fx.blast, wobble=1.1 if stab else 1.5)
@@ -60,7 +70,7 @@ def profile(d, r=None):
     """What a design is worth in a fight."""
     r = r or calculate(d)
     f, k, w = facts(d, r), d["kind"], []
-    p = SimpleNamespace(d=d, name=d["name"], kind=k, where=LAND, life=1.0, front=0.0, side=0.0, big=3.0, speed=(f.kmh or 0) * 0.6, soft=False, radar=False, night=d.get("night", False), hears=False, agile=1.0, cost=max(0.0005, f.worth), crew=f.crew, air=[], armoured=False, hide=0, fixed=False, dodge=1.0, sees=99, lit=0, roof=0.0)
+    p = SimpleNamespace(d=d, name=d["name"], kind=k, where=LAND, life=1.0, front=0.0, side=0.0, big=3.0, speed=(f.kmh or 0) * 0.6, soft=False, radar=False, night=d.get("night", False), hears=False, agile=1.0, cost=max(0.0005, f.worth), crew=f.crew, air=[], armoured=False, hide=0, fixed=False, dodge=1.0, sees=99, lit=0, roof=0.0, skill=1.0, owl=0)
     t = f.tonnes
     if k == "Warship":
         fx, aim = ammo.shells(d), 1.0
@@ -69,6 +79,7 @@ def profile(d, r=None):
         p.radar, p.hears, p.armoured = d["radar"] or d["fcradar"], d["hydro"], d["belt"] >= 40
         if r["guns"]:
             w.append(naval_guns(r["guns"], d["gun"], f"{d['gun']:g} cm guns", r["far"], r["pen10"], fx, aim))
+            turret_helps(r, w[-1])
         if d["sec"]:
             sfx = ammo.shells(d, "secshell", None)
             w.append(naval_guns(d["sec"] / 2, d["seccal"], f"{d['seccal']:g} cm guns", min(18, 6 + 0.9 * d["seccal"]) * sfx.reach, 5.6 * d["seccal"] * sfx.pen, sfx, aim * 0.8))
@@ -92,6 +103,7 @@ def profile(d, r=None):
             w.append(torps(ammo.torpedo(d), d["torps"], n / 8))
         if r["nguns"]:
             w.append(naval_guns(r["nguns"], d["gun"], f"{d['gun']:g} cm deck gun{'s' * (r['nguns'] > 1)}", min(8, r["far"]), 5.6 * d["gun"], fx, 0.5))
+            turret_helps(r, w[-1])
     elif k == "Airship":
         p.where, p.life, p.big, p.speed = AIR, 0.6 * t**0.62 * (0.35 if d["gas"].startswith("Hydrogen") else 1), 40, f.kmh
         p.agile = 0.15
@@ -129,6 +141,7 @@ def profile(d, r=None):
         if r["cannons"]:
             howitzer = d["guntype"].startswith("Howitzer")
             w.append(tank_gun(r["cannons"], d["gun"], r["pen"], min(r["far"], 2.5) if not howitzer else r["far"], fx, d["stab"]))
+            p.front *= 0.6 + 0.4 * turret_helps(r, w[-1], d["tarm"] / 100)
         n = d["mgs"] + d["topmgs"] + 1.4 * d["minit"]
         if n:
             w.append(mgs(n, d["mgcal"], bullets=ammo.BULLETS[d["bullets"]]))
@@ -290,7 +303,7 @@ def ammo_punch(cal):
 
 
 def group(p, n, side):
-    return SimpleNamespace(p=p, n=n, side=side, tag="", home=None, want=None)
+    return SimpleNamespace(p=p, n=n, side=side, tag="", home=None, want=None, doc=None, quit=0.25, sly=False, likes={})
 
 
 def muster(units, side):
@@ -316,6 +329,9 @@ def shot(w, a, b, alive, dist, sky, seen=True):
     if b.where == UNDER and not seen and not a.hears and w.how != "torpedo" and w.label != "sea mines":
         return None
     see_sea, see_land, aim, flying = SKIES[sky]
+    if a.owl and sky != "Clear day":
+        see_sea, see_land, aim = see_sea * (1 + 0.12 * a.owl), see_land * (1 + 0.12 * a.owl), aim + (1 - aim) * 0.1 * a.owl
+    aim *= a.skill
     see = see_land if LAND in (a.where, b.where) and SEA not in (a.where, b.where) else see_sea
     if b.hide and a.where != AIR:
         see = min(see, b.hide * (0.5 if b.life * alive < 0.13 and b.life < 1 else 1))
@@ -458,7 +474,7 @@ def plan(sides, sky, start):
     """Where each group wants to be: the distance at which it hands out the most for what it takes."""
     spots = sorted({0.0, 0.03, 0.1, 0.2, 0.35, 0.6, 1, 1.5, 2.2, 3.2, 5, 8, 12, 16, 20, 25, 30, 40, start})
     for g in sides[0] + sides[1]:
-        foes, best, top = sides[1 - g.side], None, None
+        foes, best, top, gives = sides[1 - g.side], None, None, []
         for x in spots:
             give = sum(g.n * max((rate(w, g.p, f.p, x, sky, f.n) for w in g.p.weapons), default=0) * f.p.cost * f.n for f in foes)
             take = sum(f.n * sum(rate(w, f.p, g.p, x, sky, g.n) for w in f.p.weapons) for f in foes) * g.p.cost * g.n
@@ -467,8 +483,16 @@ def plan(sides, sky, start):
                 score *= min(1.0, give * (40 if g.p.where != LAND else 15) / (sum(f.p.cost * f.n for f in foes) * 0.4))  # no good if it takes all day
                 if best is None or score > top:
                     best, top = x, score
+                gives.append((x, give))
+        if g.doc and best is not None:
+            if g.doc["range"] == "Get in close":
+                best *= 0.5
+            elif g.doc["range"] == "Keep your distance":
+                good = next(v for x, v in gives if x == best)
+                best = max(x for x, v in gives if v >= 0.4 * good)
         g.want = None if carrier(g) and g.p.speed >= 30 else best  # None means it can't hurt anyone, so it runs
         g.tooslow = g.p.speed < 1
+        g.likes = doctrine.favour(g, foes, lambda f: f.n * max(sum(rate(w, f.p, g.p, x, sky, g.n) for w in f.p.weapons) for x in (0.1, 0.5, 1.5, 5, 12)))
 
 
 def draw(n, p):
@@ -500,6 +524,9 @@ def title(g):
     return (g.p.name if g.n == 1 else f"{g.p.name} ({g.n:,})") + g.tag
 
 
+SHOCK = {SEA: 8, UNDER: 8, AIR: 3, LAND: 2}  # minutes until an enemy gets over a surprise attack
+
+
 def battle(sides, sky, start, dt, steps):
     """Fights it once."""
     groups = sides[0] + sides[1]
@@ -510,7 +537,9 @@ def battle(sides, sky, start, dt, steps):
     first = [None, None]
     dry = set()
     cache = {}
-    now, how = 0.0, "time"
+    now, how, met, gone = 0.0, "time", None, None
+    many = max(len(sides[0]), len(sides[1]), sides[0][0].n, sides[1][0].n) > 1
+    quit = [sum(g.quit * g.p.cost * g.n for g in s) / w for s, w in zip(sides, worth)]  # how little is left when each side pulls back
     strong = [1.0, 1.0]
     slowest = max(3, min((g.p.speed for g in groups if g.p.speed >= 3), default=3))
     order = sorted(groups, key=lambda g: g.p.speed)
@@ -572,7 +601,7 @@ def battle(sides, sky, start, dt, steps):
                         if not s:
                             continue
                         c, dmg, weak, through = s
-                        good = c * (min(dmg, t.life) * through + weak * (1 - through)) / f.p.life * f.p.cost * random.uniform(0.6, 1.4)
+                        good = c * (min(dmg, t.life) * through + weak * (1 - through)) / f.p.life * f.p.cost * random.uniform(0.6, 1.4) * g.likes.get(id(f), 1)
                         if good > top:
                             pick, top, info = f, good, s
                     if not pick:
@@ -580,7 +609,9 @@ def battle(sides, sky, start, dt, steps):
                     c, dmg, weak, through = info
                     if c * w.rate * units * dt * max(dmg * through, weak) < 1e-7 * pick.p.life:
                         continue
-                    n = w.rate * units * dt
+                    if met is None:
+                        met = now
+                    n = w.rate * units * dt * (0.5 if pick.sly and now - met < SHOCK[pick.p.where] else 1)
                     if w.first and left == w.rounds * g.n:  # the ones already on the launcher
                         n = max(n, w.first * units)
                     if left is not None:
@@ -625,9 +656,11 @@ def battle(sides, sky, start, dt, steps):
         if min(strong) <= 0:
             how = "destroyed"
             break
-        if min(strong) < 0.25 and max(len(sides[0]), len(sides[1]), sides[0][0].n, sides[1][0].n) > 1 and max(strong) > 0.35:
+        away = [s for s in (0, 1) if strong[s] < quit[s] and strong[1 - s] > max(0.35, strong[s])] if many else []
+        if away:
+            gone = min(away, key=lambda s: strong[s])
             how = "broke"
-            log.append((now, f"Side {'AB'[strong.index(min(strong))]} has lost too much and pulls back."))
+            log.append((now, f"Side {'AB'[gone]} {'pulls back while it still can' if quit[gone] > 0.3 else 'has lost too much and pulls back'}."))
             break
         quiet = 0 if busy else quiet + 1
         if any(st[id(g)].back and st[id(g)].life > 0 for g in groups):
@@ -636,7 +669,7 @@ def battle(sides, sky, start, dt, steps):
             how = "apart"
             break
     if how in ("destroyed", "broke"):
-        winner = None if max(strong) <= 0 else 0 if strong[0] > strong[1] else 1
+        winner = None if max(strong) <= 0 else 1 - gone if gone is not None else 0 if strong[0] > strong[1] else 1
     else:
         winner = None if abs(strong[0] - strong[1]) < 0.12 else 0 if strong[0] > strong[1] else 1
         log.append((now, "Neither side can do any more, so they part." if how == "apart" else "It gets too late to go on, so they part."))
@@ -645,9 +678,11 @@ def battle(sides, sky, start, dt, steps):
 
 class Fight:
     """A battle set up and ready to be fought again and again."""
-    def __init__(self, a, b, sky="Clear day", start=None, names=(None, None)):
+    def __init__(self, a, b, sky="Clear day", start=None, names=(None, None), orders=(None, None)):
         self.names = names
         self.sides = [muster(a, 0), muster(b, 1)]
+        for side, o in zip(self.sides, orders):
+            doctrine.order(side, o)
         self.sky = sky
         self.start = start or usual_start(self.sides)
         everyone = self.sides[0] + self.sides[1]
@@ -665,6 +700,10 @@ class Fight:
 
     def go(self):
         self.runs.append(battle(self.sides, self.sky, self.start, self.dt, self.steps))
+
+    def doctrines(self, side):
+        """The doctrines in use on a side: [name]."""
+        return list(dict.fromkeys(g.doc["name"] for g in self.sides[side] if g.doc))
 
     # what happened ------------------------------------------------------------
     def odds(self):

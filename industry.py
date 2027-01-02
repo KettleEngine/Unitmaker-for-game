@@ -141,13 +141,13 @@ def rockets(d, r):
 
 def own_line(kind, r):
     """A part costs what its builder works out, so it needs no line in the file."""
-    name = {"Armour plate": "A tonne of armour plate", "Suspension": "A suspension for a 10-tonne tank"}.get(kind, kind)
+    name = {"Armour plate": "A tonne of armour plate", "Suspension": "A suspension for a 10-tonne tank", "Turret": "A turret without its guns"}.get(kind, kind)
     return SimpleNamespace(name=name, group="Parts", id="", note="", people=r["own"], made=1, work=r["own"], guess=True, only=False)
 
 
 STRIDERS = ((45, "strider-scout"), (150, "strider-line"), (600, "strider-heavy"), (2500, "strider-battle"), "detriment")
 MATCH = {
-    **{k: (lambda d, r, k=k: [own_line(k, r)]) for k in ("Engine", "Vehicle gun", "Armour plate", "Suspension", "Radio")},
+    **{k: (lambda d, r, k=k: [own_line(k, r)]) for k in ("Engine", "Vehicle gun", "Armour plate", "Suspension", "Radio", "Turret")},
     "Warship": ship, "Aircraft": plane, "Tank": tank, "Troop carrier": troops, "Artillery": big_gun, "Small arm": small, "Shell": shell, "Bomb": bomb, "Missile": missile, "Rocket launcher": rockets,
     "U-boat": lambda d, r: ["submarine-nuclear" if d["nuclear"] else "submarine"], "Airship": lambda d, r: ["zeppelin" if d["rigid"] else "blimp"], "Helicopter": lambda d, r: ["helicopter"],
     "Walker": lambda d, r: [step(r.get("like", r["total"]), (12, "walker-light"), (28, "walker-medium"), "walker-heavy")], "Strider": lambda d, r: [step(r.get("like", r["total"]), *STRIDERS)],

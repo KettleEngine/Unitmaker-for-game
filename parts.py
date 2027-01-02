@@ -1,4 +1,4 @@
-"""Fits the parts you've designed (engines, guns, armour, suspension, radios) into vehicles, and works out what they add to the price.
+"""Fits the parts you've designed (engines, guns, armour, suspension, radios, turrets) into vehicles, and works out what they add to the price.
 
 A vehicle with only standard parts works and costs exactly what it did before this file existed.
 """
@@ -8,16 +8,22 @@ from types import SimpleNamespace
 
 import components as comp
 import engines as eng
+import gun_turret as tower
 import munitions as ammo
 
-ENGINE, GUN, PLATE, GEAR, RADIO = PARTS = ("Engine", "Vehicle gun", "Armour plate", "Suspension", "Radio")
-STANDARD = {ENGINE: "Standard engine", GUN: "Standard gun", PLATE: "Standard armour", GEAR: "Standard suspension", RADIO: "Standard radio"}
+ENGINE, GUN, PLATE, GEAR, RADIO, TURRET = PARTS = ("Engine", "Vehicle gun", "Armour plate", "Suspension", "Radio", "Turret")
+STANDARD = {ENGINE: "Standard engine", GUN: "Standard gun", PLATE: "Standard armour", GEAR: "Standard suspension", RADIO: "Standard radio", TURRET: "Standard turret"}
 SPECS = {  # kind: (default, presets, tabs, calc, stats, card, views, what to say when it works)
     ENGINE: (eng.DEFAULT, eng.PRESETS, eng.TABS, eng.calc, eng.stats, eng.card, eng.views, "It runs"), GUN: (comp.GUN, comp.GUN_PRESETS, comp.GUN_TABS, comp.gun_calc, comp.gun_stats, comp.gun_card, comp.gun_views, "It fires"),
     PLATE: (comp.PLATE, comp.PLATE_PRESETS, comp.PLATE_TABS, comp.plate_calc, comp.plate_stats, comp.plate_card, comp.plate_views, "It holds"), GEAR: (comp.GEAR, comp.GEAR_PRESETS, comp.GEAR_TABS, comp.gear_calc, comp.gear_stats, comp.gear_card, comp.gear_views, "It rolls"),
-    RADIO: (comp.RADIO, comp.RADIO_PRESETS, comp.RADIO_TABS, comp.radio_calc, comp.radio_stats, comp.radio_card, comp.radio_views, "It works")}
-MENUS = {k: ammo.register(k, *SPECS[k][:3], standard=STANDARD[k]) for k in PARTS}
-KEYS = {"mill": ENGINE, "maingun": GUN, "sidegun": GUN, "plate": PLATE, "running": GEAR, "wireless": RADIO}
+    RADIO: (comp.RADIO, comp.RADIO_PRESETS, comp.RADIO_TABS, comp.radio_calc, comp.radio_stats, comp.radio_card, comp.radio_views, "It works"),
+    TURRET: (tower.DEFAULT, tower.PRESETS, tower.TABS, tower.calc, tower.stats, tower.card, tower.views, "It turns")}
+MENUS = {}
+for _k in PARTS:
+    if _k == TURRET:  # a turret holds one of the guns above
+        tower.TABS["Guns"].insert(0, ("maingun", "Gun fitted", MENUS[GUN]))
+    MENUS[_k] = ammo.register(_k, *SPECS[_k][:3], standard=STANDARD[_k])
+KEYS = {"mill": ENGINE, "maingun": GUN, "sidegun": GUN, "plate": PLATE, "running": GEAR, "wireless": RADIO, "house": TURRET}
 ammo.KEYS.update(KEYS)
 
 FORTS = ("Fort", "Coastal fort")
@@ -34,6 +40,8 @@ GUNS = {"Tank": ("Weapons", "gun"), "Walker": ("Weapons", "gun"), "Strider": ("A
 PLATES = {"Tank": "Armour", "Troop carrier": "Armour", "Walker": "Body", "Strider": "Body", "Warship": "Armour", "Landing craft": "Weapons", "Small boat": "Armour", "Fort": "Turrets", "Coastal fort": "Turrets"}
 GEARS = {"Tank": "Hull", "Troop carrier": "Hull"}
 RADIO_KM = {"Tank": 10, "Troop carrier": 10, "Walker": 10, "Strider": 20, "Aircraft": 35, "Helicopter": 30, "Warship": 700, "U-boat": 500, "Airship": 400, "Landing craft": 60, "Small boat": 120, "Rocket launcher": 10, "Fort": 120, "Coastal fort": 250}  # a standard set
+TURRETS = {"Tank": "Turrets", "Walker": "Turrets", "Warship": "Turrets", "U-boat": "Deck guns", "Fort": "Turrets", "Coastal fort": "Turrets"}
+TAKES = {"maingun", "gun", "barrel", "per", "perb", "telev", "tline", "tshape", "tsize", "theight", "tslope", "tarm", "turret", "dome", "tturn", "tcup", "trange", "tback", "stab", "mount"}  # what a turret of your own decides
 
 
 # --- putting the menus into each vehicle -------------------------------------------------------------------------
@@ -42,8 +50,12 @@ def insert(rows, row, after=None):
     rows.insert(at, row)
 
 
+SPOTS = {}  # the tabs of each vehicle
+
+
 def equip(kind, default, presets, tabs):
     """Adds the part menus to a vehicle. The dictionaries are changed where they are, so everything that uses them sees it."""
+    SPOTS[kind] = tabs
     new = {}
     if kind in RUNS:
         rows = tabs.setdefault(TAB.get(kind, "Engine"), [])
@@ -68,6 +80,9 @@ def equip(kind, default, presets, tabs):
     if kind in RADIO_KM:
         insert(tabs["Tech"], ("wireless", "Radio fitted", MENUS[RADIO]), "radio")
         new["wireless"] = STANDARD[RADIO]
+    if kind in TURRETS:
+        insert(tabs[TURRETS[kind]], ("house", "Turret fitted", MENUS[TURRET]))
+        new["house"] = STANDARD[TURRET]
     for d in (default, *presets.values()):
         for k, v in new.items():
             d.setdefault(k, v)
@@ -84,12 +99,22 @@ def worked_out(kind, frozen):
 
 
 def result(kind, d):
+    if kind == TURRET:
+        return tower.calc(d)  # worked out afresh, because the gun inside it may have changed
     return worked_out(kind, tuple((k, v) for k, v in d.items() if k not in ("versions", "loaded", "name", "nation") and isinstance(v, (str, int, float, bool))))
 
 
 SAME_GUN = dict(weight=1.0, rate=1.0, aim=1.0, pen=1.0, reach=1.0, kick=1.0)
 SAME_PLATE = dict(strong=1.0, weight=1.0, work=1.0, safe=0.37, rocket=1.0)
 SAME_GEAR = dict(top=1.0, ride=1.0, pull=1.0, grip=1.0, weight=1.0, spread=1.0, handle=1.0, trust=1.0, work=1.0)
+
+
+def room_for_turret(d):
+    """Whether this design has somewhere to put a turret at all."""
+    k = d["kind"]
+    if k == "Warship" and not d["fore"] + d["mid"] + d["aft"]:
+        return False
+    return k in TURRETS and (k != "Tank" or d["layout"] in ("Turret on top", "Armoured car (wheels)")) and bool(d.get({"Walker": "turrets", "U-boat": "nguns"}.get(k, "mounts"), 1))
 
 
 def space(fx):
@@ -109,8 +134,20 @@ def far(text):
 def look(d):
     """Everything fitted to a design: each part is None if it's the standard one."""
     k = d["kind"]
+    h = fitted_kind(d, "house") if room_for_turret(d) else None
+    if h:
+        d = dict(d, maingun=h["maingun"])  # the turret brings its own guns
     get = lambda key, where: fitted_kind(d, key) if k in where else None
-    fit = SimpleNamespace(mill=None, gun=space(SAME_GUN), side=space(SAME_GUN), plate=space(SAME_PLATE), gear=space(SAME_GEAR), radio=None, used=[], wrong=[], n=0)
+    fit = SimpleNamespace(mill=None, gun=space(SAME_GUN), side=space(SAME_GUN), plate=space(SAME_PLATE), gear=space(SAME_GEAR), radio=None, turret=None, used=[], wrong=[], n=0)
+    if h:
+        r = result(TURRET, h)
+        fit.turret = SimpleNamespace(name=h["name"], d=h, **r["fx"])
+        if not r["ok"]:
+            fit.wrong.append(f"The turret “{h['name']}” doesn't work yet. Open it and fix it, or fit another.")
+        elif not fit.turret.guns and k not in ("Tank", "Walker"):
+            fit.wrong.append(f"The turret “{h['name']}” has no gun. Open it and add one, or fit another.")
+        elif k == "U-boat" and fit.turret.guns > 2:
+            fit.wrong.append("A U-boat's deck turret can only hold one or two guns.")
     e = get("mill", RUNS)
     if e:
         r = result(ENGINE, e)
@@ -158,6 +195,8 @@ def ready(d):
 def settle(d, fit):
     """Writes the numbers that the parts decide into a design."""
     k, m = d["kind"], fit.mill
+    if fit.turret:
+        fill(d, fit.turret)
     if m:
         t = m.family
         n = d.get("mills", 1)
@@ -195,6 +234,26 @@ def settle(d, fit):
     return d
 
 
+def fill(d, t):
+    """Turns the real sizes of a turret into the settings of the vehicle it sits on."""
+    k, h = d["kind"], t.d
+    d.update({x: h[x] for x in ("telev", "tline", "tshape", "tslope", "tturn", "tcup", "trange", "tback")}, maingun=h["maingun"])
+    d["barrel"] = t.barrel or d["barrel"]
+    if k in ("Tank", "Walker"):
+        d["gun"], d["guns"], d["stab"] = t.cal, t.guns, h["steady"]
+        d["tarm"] = round(100 * h["front"] / d["front"])
+    else:
+        d["gun"], d["per"] = t.cal or d["gun"], max(1, t.guns)
+        if k == "Warship":
+            d["perb"], d["turret"] = 0, h["front"]
+        elif k == "U-boat":
+            d["mount"], d["tarm"] = "Watertight turret", 100
+        else:
+            d["mount"], d["dome"] = "Armoured turrets", h["front"]
+    L, W, H = tower.usual(k, d["gun"], d["per"] if "per" in d else d["guns"], d["tline"], d.get("height", 2.6))
+    d["tsize"], d["theight"] = round(100 * math.sqrt(h["long"] * h["wide"] / L / W), 1), round(100 * h["tall"] / H, 1)
+
+
 def chosen(d, key, before=None):
     """Tidies up after a choice: fitting a gun to something with none gives it one, and another type of engine starts from one that works and is about as strong."""
     if key == "type" and d["kind"] == ENGINE and before:
@@ -205,7 +264,12 @@ def chosen(d, key, before=None):
             best = min(pool, key=lambda p: abs(math.log(result(ENGINE, p)["hp"] / want)))
             d.update(near(dict(best, name=d["name"], nation=d["nation"]), want))
         return
-    if key == "maingun" and fitted_kind(d, key):
+    if d["kind"] == TURRET and key == "maingun" and fitted_kind(d, key):
+        d["gun"], d["barrel"] = fitted_kind(d, key)["cal"], fitted_kind(d, key)["barrel"]
+    if key == "house" and not fitted_kind(d, key):  # back to an ordinary one, so its settings have to fit their sliders again
+        for row in (row for rows in SPOTS[d["kind"]].values() for row in rows if row[0] in TAKES and len(row) == 6):
+            d[row[0]] = ammo.tidy(d[row[0]], *row[2:5])
+    if key in ("maingun", "house") and fitted_kind(d, key):
         for n in ("guns", "turrets", "nguns", "mounts"):
             if d.get(n) == 0 and not (n == "turrets" and d["kind"] != "Walker"):
                 d[n] = 1
@@ -215,13 +279,16 @@ def hidden(d):
     """The controls that a chosen part has taken over, so they needn't be shown."""
     if d["kind"] == ENGINE:
         return eng.hidden(d)
+    if d["kind"] == TURRET:
+        return tower.hidden(d)
     out, k = set(), d["kind"]
     if k in FORTS:
         import forts  # which needs this file first
-        out |= forts.hidden(d)
+        out |= forts.hidden(d) - {"house"}
         out |= {"maingun"} if not d["mounts"] else set()
         out |= {"sidegun"} if not d["sec"] else set()
         out |= {"plate"} if "dome" in out else set()
+        out |= {"house"} if not d["mounts"] else set()
     if k in RUNS:
         if fitted_kind(d, "mill"):
             out |= {"hp", "power", "diesel", "engine", "nuclear"} if k != "Warship" else {"engine"}
@@ -234,6 +301,11 @@ def hidden(d):
             out |= {"gun", "barrel"}
         if fitted_kind(d, "sidegun"):
             out.add("seccal")
+    if k in TURRETS:
+        if k in ("Tank", "Warship") and not room_for_turret(d):
+            out.add("house")
+        elif room_for_turret(d) and fitted_kind(d, "house"):
+            out |= TAKES | ({"guns"} if k in ("Tank", "Walker") else set())
     if k in PLATES and fitted_kind(d, "plate"):
         out.add("alloy")
     if k in GEARS and fitted_kind(d, "running"):
@@ -258,6 +330,9 @@ def install(calc):
             d["radio"] = fit.radio.good  # the sums below count a radio as 1 or 0, so a better one counts for more
         r = calc(d)
         r["fit"] = fit
+        if fit.turret and GUNS[d["kind"]][0] != TURRETS[d["kind"]]:
+            old = r.get("hints", {}).get(GUNS[d["kind"]][0])
+            r.setdefault("hints", {})[GUNS[d["kind"]][0]] = f"The main guns come with the turret “{fit.turret.name}”, in the {TURRETS[d['kind']]} tab." + (f" {old}" if old else "")
         for key in KEYS:
             if key in d and d[key] != STANDARD[KEYS[key]] and not fitted_kind(d, key):
                 r["warn"].append(f"You don't have “{d[key]}” any more, so a standard one is used.")
@@ -315,6 +390,12 @@ def engine(d, usual, gearbox=0.0, size=1.0):
     return (m.t * d.get("mills", 1) + gearbox * d["hp"]) * size
 
 
+def turret(d, tonnes, many=1):
+    """Tonnes of turret armour and machinery: the usual sum, or the real weight of the ones you designed."""
+    t = d["fit"].turret
+    return t.steel * many * d["fit"].plate.weight if t else tonnes
+
+
 def count_engines(d, hp, bad, room):
     """How many fitted engines it takes to make this much power, for ships. Complains if they don't fit."""
     m, fit = d["fit"].mill, d["fit"]
@@ -325,7 +406,7 @@ def count_engines(d, hp, bad, room):
 
 
 # --- what it adds to the price -----------------------------------------------------------------------------------
-SHARE = {ENGINE: 0.33, GUN: 0.25, PLATE: 0.22, GEAR: 0.12, RADIO: 0.05}  # the most of a vehicle's work that its standard part can be
+SHARE = {ENGINE: 0.33, GUN: 0.25, PLATE: 0.22, GEAR: 0.12, RADIO: 0.05, TURRET: 0.14}  # the most of a vehicle's work that its standard part can be
 
 
 def usual_engine(d, hp):
@@ -358,6 +439,8 @@ def prices(d, r, base):
         full = [usual_engine(d, fit.mill.hp) * fit.n] if fit.mill else []
         full += [comp.gun_work(g.cal) * n * (g.barrel / 35 if g is fit.gun else 1) ** 0.35 for g, n in ((fit.gun, guns_of(d, r)), (fit.side, d.get("sec", 0))) if hasattr(g, "name") and n]
         out = [(name, new * min(1, old / usual), old) for (name, new, old), usual in zip(out, full)]
+    if fit.turret:
+        out.append((fit.turret.name, SHARE[TURRET] * base * fit.turret.work, SHARE[TURRET] * base))  # what the sheet's line already counts is its size and guns
     if hasattr(fit.plate, "name"):
         tonnes = max(0.0, r.get("steel", r["parts"].get("Armour", 0))) / fit.plate.weight
         plain = min(SHARE[PLATE] * base, comp.WORK_TONNE * tonnes)
@@ -411,11 +494,42 @@ def start(ship, key, r):
         if cal > 16:
             d["liner"] = True
         return d
+    if kind == TURRET:
+        return first_turret(ship, r)
     if kind == GEAR:
         return dict(comp.GEAR if ship.get("sprung", True) else comp.GEAR_PRESETS["No springs (trench tank)"])
     if kind == PLATE:
         return dict(comp.PLATE_PRESETS["Welded alloy plate"] if ship.get("alloy") or ship.get("welded") else comp.PLATE)
     return dict(comp.RADIO_PRESETS["Ship radio" if RADIO_KM[k] >= 400 else "Aircraft radio" if k in ("Aircraft", "Helicopter") else "Tank radio"])
+
+
+def first_turret(ship, r):
+    """A turret like the one the vehicle already has."""
+    k, c = ship["kind"], ship["gun"] or 8.8 * (ship["kind"] == "U-boat")
+    n = ship["guns"] if k in ("Tank", "Walker") else ship["per"]
+    n = n if c else 0
+    d = dict(tower.DEFAULT, **{x: ship[x] for x in ("maingun", "telev", "tline", "tshape", "tslope", "tturn", "tcup", "trange", "tback")})
+    spec = {row[0]: row[2:5] for rows in tower.TABS.values() for row in rows if len(row) == 6}
+    put = lambda x, v: d.update({x: ammo.tidy(v, *spec[x])})
+    for x, v, s in zip(("long", "wide", "tall"), tower.usual(k, c, max(1, n), ship["tline"], ship.get("height", 2.6)), ("tsize", "tsize", "theight")):
+        put(x, v * ship[s] / 100)
+    put("gun", c if n else 0)
+    put("barrel", ship["barrel"])
+    put("guns", n)
+    front = ship["front"] * ship["tarm"] / 100 if k in ("Tank", "Walker") else ship["turret"] if k == "Warship" else 12 if k == "U-boat" else ship["dome"]
+    put("front", front)
+    put("side", 0.75 * front)
+    put("roof", 0.4 * front)
+    d["steady"] = bool(ship.get("stab")) and d["tturn"] != tower.turrets.HAND
+    if c > tower.BIG:
+        d["load"] = tower.RAMMER
+    for _ in range(12):  # the standard one always works, so make sure that this does
+        fx = tower.calc(d)
+        if fx["fx"]["room"] >= 0.5 and fx["ok"]:
+            break
+        for x in ("long", "wide", "tall"):
+            put(x, d[x] * 1.05 + 0.02)
+    return d
 
 
 def near(d, want):
@@ -444,6 +558,8 @@ def lines(d, r):
         return out
     if fit.mill:
         out.append(f"**Engine fitted:** {fit.n} × {fit.mill.name}, {fit.mill.hp:,.0f} hp each, {fit.mill.trust * 100:.0f}% reliable  ")
+    if fit.turret:
+        out.append(f"**Turret fitted:** {fit.turret.name}, {tower.turn_text(fit.turret.turn)} for a full turn  ")
     for g, word in ((fit.gun, "Gun fitted"), (fit.side, "Smaller guns fitted"), (fit.plate, "Armour made from"), (fit.gear, "Suspension")):
         if hasattr(g, "name"):
             out.append(f"**{word}:** {g.name}  ")
